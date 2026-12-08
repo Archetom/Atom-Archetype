@@ -36,8 +36,10 @@ jobs:
           check-latest: true
           cache: maven
           server-id: central
-          server-username: CENTRAL_USERNAME
-          server-password: CENTRAL_PASSWORD
+          server-username-env-var: CENTRAL_USERNAME
+          server-password-env-var: CENTRAL_PASSWORD
+          mvn-server-repository-origins: |
+            central:https://central.sonatype.com
 
       - name: Verify snapshot coordinates and repository state
         shell: bash

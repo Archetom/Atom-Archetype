@@ -5,7 +5,7 @@ Atom Archetype publishes through the Sonatype Central Portal. The `Release to Ma
 ## Prerequisites
 
 - Central Portal access for `io.github.archetom`;
-- Maven credentials under server ID `central`;
+- Maven credentials under server ID `central` with `<repositoryOrigins><repositoryOrigin>https://central.sonatype.com</repositoryOrigin></repositoryOrigins>` for Maven 3.10+ origin-scoped credentials;
 - a GnuPG signing key and, when needed, its full fingerprint in `GPG_KEYNAME`;
 - Java 27 and the repository Maven wrapper;
 - a clean worktree on the release commit.
