@@ -28,8 +28,8 @@ class UserTest {
 
         assertEquals(UserStatus.ACTIVE, user.getStatus());
         assertEquals("alice@example.com", user.getEmail().value());
-        assertEquals("+861*****8000", user.getPhoneNumber().masked());
-        assertEquals("+861*****8000", user.getPhoneNumber().toString());
+        assertEquals("+861******8000", user.getPhoneNumber().masked());
+        assertEquals("+861******8000", user.getPhoneNumber().toString());
         assertEquals(0L, user.getVersion());
 
         List<DomainEvent> events = user.pullDomainEvents();

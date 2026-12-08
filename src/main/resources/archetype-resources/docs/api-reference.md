@@ -31,7 +31,7 @@ All `/api/v1/users/**` routes require an authenticated principal with a positive
 }
 ```
 
-Passwords must be 8–128 characters containing both letters and digits, are hashed with BCrypt outside the DB transaction, and never appear in responses or logs. Phone numbers use E.164 format and are returned only as `maskedPhoneNumber` (e.g. `+861*****8000`). `UserView` never exposes `tenantId`.
+Passwords must be 8–128 characters containing both letters and digits, are hashed with BCrypt outside the DB transaction, and never appear in responses or logs. Phone numbers use E.164 format and are returned only as `maskedPhoneNumber` (e.g. `+861******8000`). `UserView` never exposes `tenantId`.
 
 ### `GET /api/v1/users` pagination & filters
 

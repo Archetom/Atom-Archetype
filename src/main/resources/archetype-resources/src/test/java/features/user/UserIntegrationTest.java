@@ -105,7 +105,7 @@ class UserIntegrationTest extends BaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("${dollar}.username").value("newuser"))
                 .andExpect(jsonPath("${dollar}.email").value("newuser@example.com"))
-                .andExpect(jsonPath("${dollar}.maskedPhoneNumber").value("+861*****8000"))
+                .andExpect(jsonPath("${dollar}.maskedPhoneNumber").value("+861******8000"))
                 .andExpect(jsonPath("${dollar}.status").value("ACTIVE"))
                 .andExpect(jsonPath("${dollar}.tenantId").doesNotExist());
 
