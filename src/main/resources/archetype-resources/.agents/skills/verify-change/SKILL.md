@@ -1,30 +1,23 @@
 ---
 name: verify-change
-description: Select and run checks for a change to this generated application or its archetype templates, reporting exact scope and unverified behavior.
+description: Select and execute verification scopes for this generated single-module DDD application or its archetype templates, reporting exact outcomes and blocked checks.
 ---
 
 # Verify a change
 
-Locate the project root and read its `AGENTS.md` before running commands. A root with `src/main/resources/META-INF/maven/archetype-metadata.xml` is the archetype repository; this Skill lives in its template but does not change the working directory. Run application commands only from an actual generated project.
+Locate the workspace root and read its `AGENTS.md`. A directory containing `src/main/resources/META-INF/maven/archetype-metadata.xml` is the archetype repository; otherwise `pom.xml` + `src/main/java` is a generated application.
 
-1. Inspect the full change, including new files and affected callers/configuration. Choose the union of required checks below. If the impact is uncertain, use `make agent-check` (default `SCOPE=full`); it requires Docker.
-2. Use `make agent-check SCOPE=affected` for conservative selection from staged, unstaged, untracked, deleted, and renamed files. It narrows only recognized safe changes, including eligible Java test changes within a single domain/application module; production, sensitive, shared/contract, cross-module, or unknown changes fall back to full. Missing Git history or the optional Python selector also falls back to full. Check the reported selection against the requirements below; path classification cannot prove a behavior change is safe. For deliberate focused feedback, `CI=false sh ./mvnw -pl <affected-module> -am test` remains available in a generated project. Then run any broader checks required by the contract. Use process exit status and final JSON, never log text, to determine success.
+1. Choose required checks from the changed contract below. When uncertain, run `make agent-check` (defaults to `SCOPE=full`, requiring Docker).
+2. `make agent-check SCOPE=affected` conservatively narrows only prose edits (`docs`) or isolated non-sensitive unit-test edits within a single feature's `domain` or `app` test slice (`fast`); production code, adapters, migrations, POMs, cross-slice edits, and sensitive keywords select `full`. Always verify process exit code and stdout JSON (`status`, `selectedScope`, `checks`), never Maven log text alone.
 
 | Changed contract | Required evidence |
 | --- | --- |
-| Repository prose | Facts, local links, and `make agent-check SCOPE=docs`; this scope does not prove semantic accuracy |
-| Generated prose/Skills | Also generate from the archetype root with `SCOPE=generate`; inspect inclusion, links, and byte preservation of unfiltered files |
-| Template Java, POM, config, metadata, generation | Archetype root `SCOPE=fast`: generation, generated compilation, and fast tests |
-| Domain behavior | Relevant domain tests; generated-project `SCOPE=fast` for cross-module or boundary impact |
-| Application behavior | Caller/tenant and success/failure tests; full scope for transaction/event/cache/security changes |
-| API contract | Validation, exact response/error mapping, OpenAPI and boundary tests; full scope when authorization/tenant behavior changes |
-| Persistence/migration | Round-trip, tenant isolation, optimistic locking, migration/upgrade coverage, and full Docker scope |
-| Security | Missing/invalid identity, forbidden capabilities, tenant isolation, guarded profiles, and full Docker scope |
-| Transactions/events/cache | Commit, rollback, independent callbacks, cache fallback/tenant keys, and full Docker scope |
-| Architecture/module dependencies | Generated-project `SCOPE=fast`, including `ArchitectureBoundaryTest`; runtime tests where behavior is affected |
-| Sample cleanup | Disposable generated project, cleanup twice, retained generic files, then cleaned-project tests; archetype full scope supplies this flow |
+| Repository prose | Local links, facts, and `make agent-check SCOPE=docs` |
+| Generated prose / Skills | Archetype root `make agent-check SCOPE=generate`; verify links, byte identity of unfiltered files, and zero unresolved Velocity markers |
+| Template Java, POM, config, metadata | Archetype root `make agent-check SCOPE=fast` (or `full` when runtime DB/auth/tx contracts change) |
+| Domain / app unit logic | `make agent-check SCOPE=fast` (`CI=false sh ./mvnw test`, including `ArchitectureBoundaryTest`) |
+| HTTP API, security, persistence, migration, tx, cache, events | `make agent-check SCOPE=full` (`CI=true sh ./mvnw test` with MySQL Testcontainers) |
+| Sample cleanup (`clean.sh`) | Run `make clean-sample` twice on a disposable project, `bash scripts/check-clean-sample.sh`, and `CI=true sh ./mvnw clean test` |
 
-3. Inspect failures and repair the relevant contract. Do not weaken assertions or security rules, edit disposable generated output as the final fix, or rerun successful suites without changed evidence.
-4. Report commands, working directory, scope, results, and missing coverage. A passing `fast` result omits Docker tests. A blocked full check is not a pass; explain the dependency/Docker cause and the specific unverified behavior. See [testing guide](../../../docs/test-guide.md) for test landmarks.
-
-Acceptance: required checks genuinely ran successfully, or each incomplete check is explicitly identified. No business assumption or skipped suite is presented as verified.
+3. Repair defects at their root contract; if `ArchitectureBoundaryTest` fails, follow its `Fix:` message. Never weaken security, tenant predicates, or assertions to pass a check.
+4. Report exact commands, directory, scope, passed checks, and any blocked checks (such as missing JDK or Docker) with the specific runtime behavior left unverified. See [testing guide](../../../docs/test-guide.md).

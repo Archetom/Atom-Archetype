@@ -1,0 +1,54 @@
+# Test-only profile. It is a test resource so its trusted-header settings never ship in the application jar.
+# Shared settings come from application.yml, so tests exercise the production configuration.
+spring:
+  application:
+    name: ${artifactId}-test
+  # Redis is explicitly disabled for this profile, so avoid creating unused clients and health checks.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.health.DataRedisHealthContributorAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.health.DataRedisReactiveHealthContributorAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.observation.LettuceObservationAutoConfiguration
+  datasource:
+    # URL and credentials are supplied by MySQL Testcontainers.
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 900000
+
+# Keep the machine-readable contract in the integration-test surface.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    ${package}: INFO
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+    org.springframework.transaction: WARN
+    org.springframework.jdbc: WARN
+    org.springframework.data.redis: WARN
+    org.testcontainers: INFO
+    com.github.dockerjava: WARN
+
+server:
+  port: 0
+
+# Trusted-header authentication is explicitly enabled for integration tests.
+atom:
+  security:
+    trusted-header:
+      enabled: true
+      authorities: "users:read,users:write,users:delete"
+  redis:
+    enabled: false

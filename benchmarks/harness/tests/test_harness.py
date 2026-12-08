@@ -30,9 +30,9 @@ class HarnessTests(unittest.TestCase):
             "AGENTS.md": "# Rules\nMandatory security\n\n## Task workflows\nUse [skill](.agents/skills/test/SKILL.md)\n\n## Architecture\nDDD rules\n",
             ".agents/skills/test/SKILL.md": "A workflow",
             "llms.txt": "## Task workflows\n- [skill](.agents/skills/test/SKILL.md)\n\n## Architecture\nRules",
-            "domain/src/main/java/Thing.java": "class Thing {}",
-            "start/src/test/java/com/example/benchmark/BaselineTest.java": "trusted test",
-            "infra/persistence/src/main/resources/db/migration/V1__create_user_table.sql": "schema",
+            "src/main/java/com/example/benchmark/features/user/domain/Thing.java": "class Thing {}",
+            "src/test/java/com/example/benchmark/BaselineTest.java": "trusted test",
+            "src/main/resources/db/migration/V1__create_user_table.sql": "schema",
         }
         for name, text in content.items():
             path = project / name
@@ -57,7 +57,7 @@ class HarnessTests(unittest.TestCase):
         return harness.submit(argparse.Namespace(run=root))
 
     def successful_reports(self, project, scenario, skip=None):
-        directory = project / "start/target/surefire-reports"
+        directory = project / "target/surefire-reports"
         directory.mkdir(parents=True)
         suite = ET.Element("testsuite")
         expected = [(entry["className"], method["name"]) for entry in scenario["acceptance"] for method in entry["methods"]]
@@ -68,7 +68,7 @@ class HarnessTests(unittest.TestCase):
             if skip == name:
                 ET.SubElement(case, "skipped")
         ET.ElementTree(suite).write(directory / "TEST-fixture.xml")
-        harness.write_json(project / "start/target/benchmark-architecture.json", {"violationCount": 0})
+        harness.write_json(project / "target/benchmark-architecture.json", {"violationCount": 0})
 
     def test_modes_share_the_same_seed_but_not_mutable_files(self):
         baseline = self.prepare("baseline", "baseline")
@@ -78,8 +78,8 @@ class HarnessTests(unittest.TestCase):
         self.assertIn("Mandatory security", (baseline / "workspace/AGENTS.md").read_text())
         self.assertIn("DDD rules", (baseline / "workspace/AGENTS.md").read_text())
         self.assertNotIn(".agents/skills", (baseline / "workspace/AGENTS.md").read_text())
-        (baseline / "workspace/domain/src/main/java/Thing.java").write_text("changed")
-        self.assertEqual("class Thing {}", (engineering / "workspace/domain/src/main/java/Thing.java").read_text())
+        (baseline / "workspace/src/main/java/com/example/benchmark/features/user/domain/Thing.java").write_text("changed")
+        self.assertEqual("class Thing {}", (engineering / "workspace/src/main/java/com/example/benchmark/features/user/domain/Thing.java").read_text())
         harness.verified_seed(self.seed)
         subprocess.run(["git", "rev-parse", "HEAD"], cwd=baseline / "workspace", check=True, capture_output=True)
 
@@ -112,11 +112,11 @@ class HarnessTests(unittest.TestCase):
 
     def test_submission_is_a_frozen_copy(self):
         root = self.prepare()
-        candidate = root / "workspace/domain/src/main/java/Thing.java"
+        candidate = root / "workspace/src/main/java/com/example/benchmark/features/user/domain/Thing.java"
         candidate.write_text("first")
         self.submit(root)
         candidate.write_text("second")
-        self.assertEqual("first", (root / "submissions/0001/domain/src/main/java/Thing.java").read_text())
+        self.assertEqual("first", (root / "submissions/0001/src/main/java/com/example/benchmark/features/user/domain/Thing.java").read_text())
         self.assertEqual(1, harness.read_json(root / "result.json")["metrics"]["filesChanged"])
 
     def test_tampered_submission_or_rubric_is_rejected(self):
@@ -130,16 +130,16 @@ class HarnessTests(unittest.TestCase):
             harness.load_run(root)
 
     def test_applied_migrations_and_build_settings_are_protected(self):
-        before = {"pom.xml": "a", "infra/persistence/src/main/resources/db/migration/V1__base.sql": "a"}
+        before = {"pom.xml": "a", "src/main/resources/db/migration/V1__base.sql": "a"}
         after = dict(before)
         after["pom.xml"] = "b"
-        after["infra/persistence/src/main/resources/db/migration/V1__base.sql"] = "b"
-        after["infra/persistence/src/main/resources/db/migration/V2__add.sql"] = "new"
+        after["src/main/resources/db/migration/V1__base.sql"] = "b"
+        after["src/main/resources/db/migration/V2__add.sql"] = "new"
         self.assertEqual(2, len(harness.protected_changes(before, after)))
 
     def test_restores_original_tests_without_removing_new_tests(self):
         root = self.prepare()
-        base = root / "workspace/start/src/test/java/com/example/benchmark/BaselineTest.java"
+        base = root / "workspace/src/test/java/com/example/benchmark/BaselineTest.java"
         base.write_text("weakened")
         new = base.with_name("NewTest.java")
         new.write_text("new test")
@@ -160,7 +160,7 @@ class HarnessTests(unittest.TestCase):
         self.successful_reports(root / "workspace", scenario)
         self.assertEqual("passed", harness.assess(root / "workspace", scenario, 0)["status"])
         self.assertEqual("failed", harness.assess(root / "workspace", scenario, 1)["status"])
-        path = root / "workspace/start/target/surefire-reports/TEST-fixture.xml"
+        path = root / "workspace/target/surefire-reports/TEST-fixture.xml"
         tree = ET.parse(path)
         ET.SubElement(tree.getroot()[0], "skipped")
         tree.write(path)
@@ -170,7 +170,7 @@ class HarnessTests(unittest.TestCase):
         root = self.prepare()
         scenario = harness.read_json(root / "run.json")["scenario"]
         self.successful_reports(root / "workspace", scenario)
-        (root / "workspace/start/target/benchmark-architecture.json").unlink()
+        (root / "workspace/target/benchmark-architecture.json").unlink()
         result = harness.assess(root / "workspace", scenario, 0)
         self.assertFalse(result["taskSuccess"])
         self.assertEqual("unavailable", result["architectureViolations"])
@@ -180,7 +180,7 @@ class HarnessTests(unittest.TestCase):
         scenario = harness.read_json(root / "run.json")["scenario"]
         self.successful_reports(root / "workspace", scenario)
         method = next(method["name"] for entry in scenario["acceptance"] for method in entry["methods"] if method["category"] == "security")
-        path = root / "workspace/start/target/surefire-reports/TEST-fixture.xml"
+        path = root / "workspace/target/surefire-reports/TEST-fixture.xml"
         tree = ET.parse(path)
         for case in tree.getroot():
             if case.get("name") == method:
@@ -210,11 +210,11 @@ class HarnessTests(unittest.TestCase):
     def test_repeated_evaluation_uses_frozen_submission_and_keeps_workspace_untouched(self):
         root = self.prepare()
         self.submit(root)
-        (root / "workspace/domain/src/main/java/Thing.java").write_text("unsubmitted change")
+        (root / "workspace/src/main/java/com/example/benchmark/features/user/domain/Thing.java").write_text("unsubmitted change")
         scenario = harness.read_json(root / "run.json")["scenario"]
         def build(command, project, log, env):
-            self.assertEqual("class Thing {}", (project / "domain/src/main/java/Thing.java").read_text())
-            self.assertEqual("trusted test", (project / "start/src/test/java/com/example/benchmark/BaselineTest.java").read_text())
+            self.assertEqual("class Thing {}", (project / "src/main/java/com/example/benchmark/features/user/domain/Thing.java").read_text())
+            self.assertEqual("trusted test", (project / "src/test/java/com/example/benchmark/BaselineTest.java").read_text())
             self.successful_reports(project, scenario)
             return {"exitCode": 0}
         with patch.object(harness, "execute", side_effect=build):
@@ -222,7 +222,7 @@ class HarnessTests(unittest.TestCase):
                 result = harness.evaluate(argparse.Namespace(run=root))
                 self.assertEqual("passed", result["status"])
                 self.assertEqual(attempt, result["attempt"])
-        self.assertEqual("unsubmitted change", (root / "workspace/domain/src/main/java/Thing.java").read_text())
+        self.assertEqual("unsubmitted change", (root / "workspace/src/main/java/com/example/benchmark/features/user/domain/Thing.java").read_text())
 
     def test_failed_first_submission_is_not_rewritten_by_later_success(self):
         root = self.prepare()

@@ -1,110 +1,49 @@
 # Getting started
 
-This guide uses stable release `2.3.0` from Maven Central, with JDK 27, Spring Boot 4.1.2, and atom-common 1.2.0. Existing applications should follow the [upgrade guide](upgrade-guide.md) instead of generating over their current source tree.
-
-The older `2.2.0` release uses JDK 25; `2.0.0` uses JDK 21. To use an older version, select its matching JDK and exact archetype version in the generation command.
+Atom Archetype `3.0.0-SNAPSHOT` (`main` branch) generates **Agent-Native Java 27 + Spring Boot 4.2 single-module vertical-slice DDD applications**. (For the previous 11-module `2.3.0` Maven Central release, see the [upgrade guide](upgrade-guide.md).)
 
 ## Prerequisites
 
-Check the local toolchain:
+- JDK 27
+- Maven 3.10.0+ (or the repository's bundled `./mvnw`)
+- Docker and Docker Compose v2 (for local MySQL and Testcontainers integration tests)
+
+## Generate and build a 3.0 project from source
+
+From the archetype repository root:
 
 ```bash
-java -version
-mvn -version
-docker version
-docker compose version
+CI=false make demo
+cd target/generated-projects/atom-demo
+CI=false sh ./mvnw test
 ```
 
-For `2.3.0`, use Maven 3.10.0 or newer for generation, then use the generated project's Maven Wrapper 3.10.0. Docker is required for the supplied MySQL service and Testcontainers integration tests. Java 27 is a non-LTS release and is required for both building and running the generated application.
-
-`main` remains the development branch and uses Spring Boot 4.2.0 with JDK 27. Run `CI=false make demo` from the repository root only when you intend to install and generate that checkout instead of the stable release.
-
-## Generate a project
+Or generate with custom coordinates after `CI=false ./mvnw clean install -Dgpg.skip=true`:
 
 ```bash
-mvn -B org.apache.maven.plugins:maven-archetype-plugin:3.4.1:generate \
+./mvnw -B org.apache.maven.plugins:maven-archetype-plugin:3.4.1:generate \
   -DarchetypeGroupId=io.github.archetom \
   -DarchetypeArtifactId=atom-archetype \
-  -DarchetypeVersion=2.3.0 \
+  -DarchetypeVersion=3.0.0-SNAPSHOT \
   -DgroupId=com.example.orders \
   -DartifactId=orders-service \
   -Dpackage=com.example.orders \
   -Dversion=1.0.0-SNAPSHOT
 ```
 
-| Property | Purpose |
-|---|---|
-| `groupId` | Maven group for the generated modules |
-| `artifactId` | Root project name and module-name prefix |
-| `package` | Base Java package |
-| `version` | Initial application version |
-
-Set `archetypeVersion` to the exact release you intend to use.
-
-## Start MySQL
-
-The development datasource matches the generated Compose service:
+## Run locally with MySQL
 
 ```bash
 cd orders-service
 docker compose up -d mysql
-docker compose ps
-```
 
-MySQL listens on `localhost:3306`. Flyway applies migrations from `infra/persistence/src/main/resources/db/migration` when the application starts.
-
-The generated Compose file pins the MySQL image, and the integration tests use the same image. Back up persistent data and follow MySQL's supported upgrade path before attaching a data volume created by an older MySQL release, or create a fresh volume for disposable development data.
-
-Redis is disabled by default. To enable the Redis adapter locally:
-
-```bash
-docker compose up -d redis
-export ATOM_REDIS_ENABLED=true
-```
-
-## Build and test
-
-```bash
-sh ./mvnw clean install
-```
-
-Run the MySQL Testcontainers tests with Docker available:
-
-```bash
-CI=true sh ./mvnw test
-```
-
-Release `2.3.0` also includes `AGENTS.md`, `llms.txt`, five workflows under `.agents/skills/`, and the shared validation entry point:
-
-```bash
-make agent-check SCOPE=fast
-make agent-check SCOPE=affected
-make agent-check                 # Full verification, requiring Docker.
-```
-
-`affected` conservatively selects checks from Git changes and falls back to full verification when the impact is uncertain or its optional Python 3 selector is unavailable. Read the generated project's testing guide for the selected scope; a fast pass does not certify Docker integration behavior. The [business-task benchmark](../benchmarks/README.md) is a separate repository-only tool, not part of the generated application.
-
-## Run the application
-
-No Spring profile is active by default. Start the application with the `dev` profile and enable the development trusted-header adapter:
-
-```bash
-SPRING_PROFILES_ACTIVE=dev \
 ATOM_SECURITY_TRUSTED_HEADER_ENABLED=true \
-ATOM_REDIS_ENABLED=${ATOM_REDIS_ENABLED:-false} \
-sh ./mvnw -pl start -am spring-boot:run
+  sh ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-Available development endpoints:
+Flyway automatically applies migrations from `src/main/resources/db/migration/` on startup.
 
-| Endpoint | Access |
-|---|---|
-| `http://localhost:8080/actuator/health` | Anonymous; details depend on authorization |
-| `http://localhost:8080/swagger-ui/index.html` | Anonymous |
-| `http://localhost:8080/v3/api-docs` | Anonymous |
-| `http://localhost:8080/api/v1/users/**` | Authentication and authority required |
-
-Create a sample user:
+Create a sample user with guarded development headers:
 
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/users \
@@ -114,9 +53,17 @@ curl -i -X POST http://localhost:8080/api/v1/users \
   -d '{
     "username": "alice_01",
     "email": "alice@example.com",
-    "password": "correct horse battery staple",
+    "password": "Password123",
     "realName": "Alice"
   }'
 ```
 
-See the generated project's [configuration guide](../src/main/resources/archetype-resources/docs/configuration.md) for production profiles, authentication, and Redis settings. See [Architecture](architecture.md) for module boundaries and [Upgrade guide](upgrade-guide.md) for version differences.
+## Verification and sample removal
+
+```bash
+make agent-check SCOPE=fast      # Unit tests + self-healing ArchitectureBoundaryTest
+make agent-check SCOPE=full      # Full gate including MySQL Testcontainers
+make clean-sample                # Removes features.user slice while keeping platform.* and Agent Skills
+```
+
+See [Architecture](architecture.md) and the generated [configuration guide](../src/main/resources/archetype-resources/docs/configuration.md) for production JWT setup.

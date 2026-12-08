@@ -1,74 +1,61 @@
 #set( $h2 = '##' )
-# ${rootArtifactId}
+# ${artifactId}
 
-> `${groupId}:${rootArtifactId}:${version}` — Java 27 and Spring Boot 4.2 multi-module DDD application with explicit authenticated caller and tenant context, MyBatis-Plus, MySQL, Flyway, optimistic locking, after-commit domain events, and optional Redis.
+> `${groupId}:${artifactId}:${version}` — Agent-Native Java 27 and Spring Boot 4.2 single-module DDD application with vertical feature slices, explicit `AuthenticatedCaller` and `TenantId` scope, Spring `JdbcClient`, Flyway, optimistic locking, after-commit domain events, and optional Redis.
 
 $h2 Primary documentation
 
-- [Chinese project overview and quick start](README.md): 简体中文快速开始、架构、安全与测试说明。
-- [English project overview](README.en.md): requirements, commands, module summary, security model, and test entry points.
-- [Architecture and invariants](docs/architecture.md): dependency direction, request flow, transactions, tenancy, persistence, cache, and events.
-- [HTTP API reference](docs/api-reference.md): routes, authorization, query constraints, response shapes, status values, and errors.
-- [Development workflow](docs/usage-guide.md): how to add commands, queries, aggregate behavior, repository operations, migrations, HTTP endpoints, and errors.
-- [Configuration and security](docs/configuration.md): profiles, environment variables, trusted-header restrictions, Flyway, Redis, MyBatis, and observability.
-- [Object layering and naming](docs/object-layering.md): Request, Response, AuthenticatedCaller, VO, aggregate, value object, PO, converter, error, and naming rules.
-- [Testing guide](docs/test-guide.md): unit, adapter, security, transaction, migration, and MySQL Testcontainers tests.
-- [Agent instructions](AGENTS.md): application invariants, task execution, and change-specific verification for coding agents.
-- [Domain contracts](docs/domain/README.md): lightweight business facts, assumptions, invariants, state transitions, and event semantics.
-- [Domain contract example](docs/examples/domain-contract.md): reference format using the removable sample; not application requirements or evidence of tests after cleanup.
+- [Chinese project overview and quick start](README.md): 简体中文快速开始、单模块垂直切片结构、安全与测试说明。
+- [English project overview](README.en.md): requirements, commands, vertical-slice layout, security model, and verification entry points.
+- [Architecture and invariants](docs/architecture.md): package boundaries, request flow, lightweight CQRS, transactions, tenancy, persistence, cache, and events.
+- [HTTP API reference](docs/api-reference.md): bundled `/api/v1/users` routes, authorization, query constraints, response records, and error codes.
+- [Development workflow](docs/usage-guide.md): how to add vertical features, commands, read projections, migrations, HTTP endpoints, and error mappings.
+- [Configuration and security](docs/configuration.md): profiles, environment variables, JWT and guarded dev headers, Flyway, Redis, and logging correlation.
+- [Object layering and naming](docs/object-layering.md): Command, Query, View record, Aggregate, Snapshot, Value Object, Repository, and error conventions.
+- [Testing guide](docs/test-guide.md): unit, self-healing ArchUnit, security, template, and MySQL Testcontainers integration tests.
+- [Agent instructions](AGENTS.md): mandatory invariants, zero-magic Java 27 rules, and change-specific verification for coding agents.
+- [Domain contracts](docs/domain/README.md): lightweight format for capturing business facts, assumptions, invariants, and state transitions.
+- [Domain contract example](docs/examples/domain-contract.md): illustrative reference using the removable User slice; not a live requirement after cleanup.
 
 $h2 Task workflows
 
-- [Create a feature](.agents/skills/create-feature/SKILL.md): implement a use case using only the DDD objects it needs.
-- [Add an HTTP API](.agents/skills/add-api/SKILL.md): contracts, authorization, mapping, OpenAPI, and regression tests.
-- [Add a migration](.agents/skills/add-migration/SKILL.md): Flyway evolution, persistence mappings, tenancy, and concurrency.
-- [Review architecture](.agents/skills/review-architecture/SKILL.md): evidence-based review of boundaries and runtime invariants.
-- [Verify a change](.agents/skills/verify-change/SKILL.md): choose checks and distinguish passed, failed, and unverified behavior.
+- [Create a feature](.agents/skills/create-feature/SKILL.md): implement or modify a business use case inside a vertical feature slice.
+- [Add an HTTP API](.agents/skills/add-api/SKILL.md): `@CurrentCaller` controllers, route authorization, validation, OpenAPI, and API tests.
+- [Add a migration](.agents/skills/add-migration/SKILL.md): Flyway SQL evolution, `TenantJdbcSupport` mappings, snapshot reconstruction, and upgrade tests.
+- [Review architecture](.agents/skills/review-architecture/SKILL.md): audit boundaries, tenant scope, transactions, and unnecessary ceremony.
+- [Verify a change](.agents/skills/verify-change/SKILL.md): run exact verification scopes and distinguish passed, failed, and blocked checks.
 
 $h2 Architecture summary
 
-- Runtime adapters depend on application; application depends on domain.
-- Domain does not depend on API, application, shared, or infrastructure modules.
-- Every use case receives `AuthenticatedCaller` and derives an explicit `TenantId`.
-- Repository and cache operations require tenant and fail closed.
-- Commands use independent write transactions through `CommandServiceTemplate`; reads use independent read-only `REPEATABLE_READ` snapshots through `QueryServiceTemplate`.
-- Application-owned operation/error-scene identifiers use `application.operation.UseCaseOperation`; domain facts use `*Event`.
-- Flyway is the only schema initializer.
-- Aggregate `version` provides optimistic concurrency control.
-- `UserStatus.DELETED` is the only soft-delete representation.
-- Cache and event side effects use independent registrations after transaction commit.
-- Redis is optional and cannot change business correctness.
-- Trusted identity headers are disabled by default and restricted to dev/test profiles.
-- gRPC is opt-in (`atom.grpc.enabled`, default off); every call needs a bearer JWT and goes through the facades.
+- Single Maven module split into `platform.*` (reusable foundation) and `features.<name>.{domain,app,adapter}` (vertical slices).
+- Zero Lombok, MapStruct, or external `Result` wrappers: uses pure Java 27 `record` and `sealed` types visible in-repo.
+- `domain` is pure Java 27 with zero framework, SQL, HTTP, or validation dependencies.
+- Feature adapters (`*Controller`, `Jdbc*Repository`, `*RouteAuthorization`) are package-private and depend inward on `app` and `domain`.
+- Controllers inject `@CurrentCaller AuthenticatedCaller` and return typed view records directly; `RestExceptionAdvice` maps `DomainException` and `AppException` to `ApiError`.
+- Every repository/query method and `CacheStore` operation requires `TenantId` (enforced at bytecode level by `ArchitectureBoundaryTest`).
+- Commands use `CommandTemplate` (pre-transaction `prepare` + independent write transaction); queries use `QueryTemplate` (cache short-circuit + read-only `REPEATABLE_READ` snapshot).
+- Writes enforce aggregate invariants and `version` optimistic locking; reads support lightweight CQRS projections directly into `record` views.
+- `UserStatus.DELETED` is the single soft-delete representation in the bundled sample.
+- Flyway is the sole schema source; `AfterCommitExecutor` isolates post-commit events and cache mutations; Redis is optional.
 
 $h2 Code landmarks
 
-Search these class names with `rg` because generated Java paths include the chosen package:
-
-- `Bootstrap`: application composition and entry point.
-- `UserController`, `UserPageResponse`, `UserResponse`: typed REST contracts under `/api/v1/users`.
-- `SecurityConfig`: HTTP authentication, the authenticated `/api/**` fallback, and the trusted-header profile guard.
-- `ApiRouteAuthorization`: one bean per API area declares its route authorities.
-- `UserRouteAuthorization`, `UserAuthorities`: User route rules and the authority constants the use cases check.
-- `UserFacade`, `UserFacadeImpl`: facade contract for HTTP and RPC clients, without identity parameters.
-- `AuthenticatedCallerResolver`: verified HTTP or RPC principal to the use-case caller context.
-- `ActorJwtAuthenticationConverter`, `JwtAuthenticationConfig`: bearer JWT claims to `ActorPrincipal` for HTTP and gRPC.
-- `UserGrpcService`, `user_service.proto`: User gRPC contract and adapter in `infra/grpc`.
-- `GrpcSecurityConfig`, `GrpcFacadeCalls`: gRPC bearer-JWT authentication and status mapping.
-- `UserServiceImpl`: explicit caller/tenant command and query orchestration.
-- `CommandServiceTemplate`, `QueryServiceTemplate`, `ServiceOperation`: use-case execution policy.
-- `AfterCommitExecutor`: post-commit cache and event effects.
-- `User`: aggregate behavior, reconstruction, and persistence synchronization.
-- `UserRepository`: tenant-scoped domain persistence port.
-- `UserRepositoryImpl`: MyBatis-Plus adapter and optimistic locking.
-- `UserPOConverter`: aggregate/PO mapping.
-- `V1__create_user_table.sql`: canonical initial Flyway migration.
-- `NoOpCacheService`, `RedisCacheService`: optional cache adapters.
+- `Bootstrap`: Spring Boot composition root.
+- `ArchitectureBoundaryTest`: self-healing ArchUnit bytecode guardrails with `Fix:` repair hints.
+- `CommandTemplate`, `QueryTemplate`, `AfterCommitExecutor`: functional transaction and post-commit orchestration in `platform.usecase`.
+- `TenantJdbcSupport`: fail-closed tenant-scoped `JdbcClient` helper and optimistic-lock assertion in `platform.persistence`.
+- `AuthenticatedCaller`, `CallerGuard`, `CurrentCaller`, `SecurityConfig`, `ActorJwtAuthenticationConverter`: fail-closed authentication and authorization.
+- `PageResult`, `ApiError`, `ErrorCode`, `AppException`: self-contained public boundary contracts in `platform.contract`.
+- `CacheStore`, `NoOpCacheStore`, `RedisCacheStore`: tenant-prefixed optional caching in `platform.cache`.
+- `User`, `UserEvent`, `UserRepository`: pure Java 27 aggregate and port in `features.user.domain`.
+- `UserUseCases`, `UserQueryRepository`, `CreateUserCommand`, `UserQuery`, `UserView`: use cases and contracts in `features.user.app`.
+- `UserController`, `UserRouteAuthorization`, `JdbcUserRepository`: package-private adapters in `features.user.adapter`.
+- `V1__create_user_table.sql`: initial Flyway schema under `src/main/resources/db/migration/`.
 
 $h2 Verification
 
-See [AGENTS.md](AGENTS.md#verification) for check selection and commands, including the explicit `CI=false` fast suite and `CI=true` Docker/MySQL suite.
+See [AGENTS.md](AGENTS.md#verification) for `make agent-check`, `CI=false` fast checks, and `CI=true` MySQL Testcontainers verification.
 
 $h2 Security warning
 
-`X-Dev-User-Id` and `X-Dev-Tenant-Id` are local development/test credentials, not a production authentication protocol; production uses bearer JWTs from a configured issuer. Never allow untrusted clients or a public proxy to establish identity, tenant, authorities, or administrator state through headers or request bodies.
+`X-Dev-User-Id` and `X-Dev-Tenant-Id` are local development/test credentials restricted to `(dev | test) & !prod` when explicitly enabled. Production authenticates bearer JWTs from a configured issuer. Never accept caller-controlled identity, tenant, or authority fields from request payloads or untrusted headers.

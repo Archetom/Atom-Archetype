@@ -8,164 +8,71 @@
 
 [简体中文](README.md) | English
 
-Atom Archetype is a Maven archetype for generating multi-module projects based on Domain-Driven Design (DDD). Stable release `2.3.0` uses Java 27 and Spring Boot 4.1.2.
+**Atom Archetype 3.0** is an **Agent-Native** Maven archetype for Java 27 and Spring Boot 4.2 Domain-Driven Design (DDD) applications.
 
-The generated result is a standard Maven project. Dependency boundaries between domain, application, and infrastructure modules are already configured, and the example code can be changed or removed directly.
-
-Release `2.3.0` supports AI-assisted development with Agent Skills and incremental validation; the repository also provides independent business-task benchmarks. These reuse the existing architecture and testing tools without adding application runtime dependencies.
+Built specifically for AI Coding Agents rather than defensive hand-coding ceremony, 3.0 collapses 11 Maven modules, 5 DTO/VO/PO/Facade mapping hops, and Lombok/MapStruct/MyBatis black-box codegen into a **single Maven module with vertical feature slices (`platform` + `features.<name>`)**, **native Java 27 records**, **Spring `JdbcClient`**, and **self-healing ArchUnit bytecode guardrails** — while preserving 100% of explicit multi-tenancy, fail-closed authentication, pure aggregates, optimistic locking, and post-commit side-effect isolation.
 
 ## Versions
 
-- `2.3.0` is the current stable release, requiring JDK 27 and Maven 3.10.0, with Spring Boot 4.1.2 and atom-common 1.2.0. Java 27 is a breaking toolchain upgrade from `2.2.0` and a non-LTS release. Existing applications must merge a generated reference project using the [upgrade guide](docs/upgrade-guide.md); changing the archetype version alone does not upgrade them.
-- `main` remains the development branch and uses Spring Boot 4.2.0 and JDK 27.
-- `2.2.0` is an older stable release using JDK 25. Its contract changes from `2.1.0` remain documented in the [upgrade guide](docs/upgrade-guide.md).
-- [`v2.0.0`](https://github.com/Archetom/Atom-Archetype/tree/v2.0.0) is the older Java 21 tag.
-- Maven Central `1.1.0` uses the legacy Spring Boot 3.5 architecture.
+- **`3.0.0-SNAPSHOT` (`main` branch)**: Agent-Native single-module vertical-slice DDD baseline (Java 27, Spring Boot 4.2.0, Spring `JdbcClient`, zero Lombok/MapStruct/`atom-common`).
+- **`2.3.0` (Maven Central stable)**: Previous 11-module + MyBatis-Plus + gRPC baseline (Java 27, Spring Boot 4.1.2). See the [upgrade guide](docs/upgrade-guide.md).
 
-The quick start below uses `2.3.0` directly from Maven Central.
+## Why Agent-Native 3.0?
 
-## Quick start
-
-The stable `2.3.0` release needs JDK 27, Docker, and Docker Compose v2. Use Maven 3.10.0 or newer for generation, then use the generated project's bundled Maven Wrapper 3.10.0.
-
-### 1. Generate a project
-
-```bash
-mvn -B org.apache.maven.plugins:maven-archetype-plugin:3.4.1:generate \
-  -DarchetypeGroupId=io.github.archetom \
-  -DarchetypeArtifactId=atom-archetype \
-  -DarchetypeVersion=2.3.0 \
-  -DgroupId=com.example.orders \
-  -DartifactId=orders-service \
-  -Dpackage=com.example.orders \
-  -Dversion=1.0.0-SNAPSHOT
-```
-
-### 2. Build and run
-
-```bash
-cd orders-service
-docker compose up -d mysql
-sh ./mvnw clean install
-
-ATOM_SECURITY_TRUSTED_HEADER_ENABLED=true \
-  sh ./mvnw -pl start -am spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-After startup, check the health endpoint:
-
-```bash
-curl http://localhost:8080/actuator/health
-```
-
-See [Getting started](docs/getting-started.md) for development identity headers, Redis, and production configuration.
-
-## Generated contents
-
-- Dependency boundaries between `domain`, `application`, `api`, and infrastructure modules.
-- Explicit `AuthenticatedCaller` and `TenantId` values for tenant-scoped repository and cache access.
-- MyBatis-Plus, Flyway, and MySQL.
-- Spring Security, SpringDoc OpenAPI, and consistent HTTP error mapping.
-- Redis adapters, disabled by default, with a corresponding no-op implementation.
-- A gRPC server, disabled by default, built on Spring Boot's gRPC support, authenticated with bearer JWTs, and backed by the same facades as HTTP.
-- Independent command transactions and read-only query snapshot transactions, after-commit callbacks, and Testcontainers integration tests.
-- Named pagination responses, stable concurrency errors, and archetype regression tests that compile and test the generated project.
-
-Exact dependency versions are pinned in the generated `pom.xml` and `docker-compose.yml`.
-
-Business APIs require authentication by default. In production, configure the JWT issuer and both HTTP and gRPC authenticate bearer JWTs; development identity headers are limited to explicitly enabled `dev` and `test` environments.
-
-## AI-assisted development
-
-The Agent rules, Skills, and verification entry point below are included in projects generated with `2.3.0`. Benchmarks are available only in the archetype repository and are not copied into generated projects.
-
-### Agent Skills
-
-Generated projects define architecture, security, and verification rules in `AGENTS.md`, index documentation through `llms.txt`, and provide five Markdown workflows under `.agents/skills/` to read as needed:
-
-| Skill | Purpose |
+| Architectural choice | Agent benefit |
 |---|---|
-| [create-feature](src/main/resources/archetype-resources/.agents/skills/create-feature/SKILL.md) | Implement a business feature through domain behavior, application use cases, and the required adapters |
-| [add-api](src/main/resources/archetype-resources/.agents/skills/add-api/SKILL.md) | Add or change an HTTP API, covering contracts, authorization, mapping, and regression tests |
-| [add-migration](src/main/resources/archetype-resources/.agents/skills/add-migration/SKILL.md) | Evolve Flyway, persistence mappings, and aggregate reconstruction together, checking tenancy and optimistic locking |
-| [review-architecture](src/main/resources/archetype-resources/.agents/skills/review-architecture/SKILL.md) | Review DDD boundaries, security, persistence, and transaction behavior |
-| [verify-change](src/main/resources/archetype-resources/.agents/skills/verify-change/SKILL.md) | Select validation scopes, run checks, and report unverified behavior |
+| **Single Maven module + vertical slices (`features.<name>`)** | High context locality (~12 cohesive files per feature instead of ~38 scattered across 11 modules) and fast single-module Maven test feedback |
+| **Zero black-box codegen (pure Java 27 `record` + `sealed`)** | No Lombok, MapStruct, or external `atom-common` jar; every contract (`PageResult`, `ApiError`, `ErrorCode`) is transparent in-repo Java source |
+| **Spring `JdbcClient` + Lightweight CQRS** | Writes enforce aggregate invariants and `version` optimistic locking via `TenantJdbcSupport`; reads project SQL directly to immutable `record` views |
+| **Self-healing bytecode guardrails** | `ArchitectureBoundaryTest` enforces domain purity, package-private adapters, cross-feature isolation, and mandatory `TenantId` parameters on every repository method, emitting actionable `Fix:` instructions |
+| **Built-in Agent workflows & JSON gates** | Ships `AGENTS.md`, `llms.txt`, 5 `.agents/skills/` workflows, and `make agent-check` with structured JSON reporting |
 
-These workflows require no particular model or editor and remain after the User example is removed. ArchUnit architecture tests and existing unit and integration tests verify the corresponding constraints. See the [AI engineering workflow](docs/ai-engineering.md).
+## Quick start (3.0)
 
-### Incremental validation and structured reports
-
-Run from the repository root or the root of a project generated with `2.3.0`:
-
-```bash
-make agent-check SCOPE=affected  # Select checks conservatively from Git changes
-make agent-check SCOPE=fast      # Explicit checks without Docker
-make agent-check                # Default full scope, including Docker integration tests
-```
-
-`affected` inspects staged, unstaged, untracked, deleted, and moved files. In generated projects, it narrows checks only for recognized documentation changes or ordinary Java test changes within a single `domain` or `application` module. Template documentation changes in the archetype repository still require generation checks. Production code, POMs, cross-module changes, security or other sensitive changes, and uncertain cases fall back to full validation. The selector requires Python 3 and also falls back to `full` when Python is unavailable.
-
-The existing `docs`, `generate` (repository only), `fast`, and `full` scopes remain available. Standard output is JSON with the actual scope, durations, exit codes, and paths to generated test reports; detailed logs go to standard error. Missing required Docker support produces a blocked result and a nonzero exit code. Passing `fast` does not certify integration tests. See the [verification guide](docs/ai-engineering.md#verification-entry-point) for the checks included in each scope.
-
-### Business-task benchmarks
-
-The repository's `benchmarks/` directory provides an offline evaluator for three tasks on projects generated from a fixed commit. Every run uses an isolated workspace and independent acceptance tests after submission:
-
-| Scenario | Task and acceptance focus |
-|---|---|
-| [add-api](benchmarks/scenarios/add-api/task.md) | Update a user's email: input validation, authentication, permissions, tenant isolation, and persisted results |
-| [domain-invariant](benchmarks/scenarios/domain-invariant/task.md) | Require review before activating a locked user: aggregate transitions, rejected operations, and existing behavior |
-| [persistence-change](benchmarks/scenarios/persistence-change/task.md) | Add a preferred language: Flyway upgrades, mapping and reconstruction, query output, tenant isolation, and optimistic locking |
-
-The evaluator makes no model API calls; operators can run their chosen coding agent manually. JSON and Markdown results record task success, first-pass success, architecture and security violations, required-behavior acceptance coverage, duration, and other metrics. Unobserved token usage, human interventions, and similar data are marked `unavailable`. Compilation alone is insufficient for task success.
-
-Both `baseline` and `engineering` retain `AGENTS.md`, so the comparison measures the incremental contribution of the additional Skills. Keep the source revision, model version, and execution environment identical. Evaluator calibration is not evidence of model capability or efficiency gains. Normal CI runs deterministic tests; real agent evaluations are optional, and the benchmark adds no production dependency to generated projects. See the [benchmark guide](benchmarks/README.md) for preparation, submission, evaluation, and comparison commands.
-
-## Project structure
-
-| Module | Responsibility |
-|---|---|
-| `api` | Public requests, responses, and facade contracts shared by HTTP and RPC clients, without identity parameters |
-| `domain` | Aggregates, value objects, domain events, repository and domain-service ports |
-| `shared` | Framework-neutral result and error types |
-| `application` | Use-case orchestration, command/query templates, transaction callbacks, and output ports |
-| `infra/rest` | Spring MVC, Spring Security, OpenAPI, and error mapping |
-| `infra/persistence` | MyBatis-Plus, Flyway, and cache adapters |
-| `infra/external` | Third-party system adapters |
-| `infra/security` | Password hashing and other security adapters |
-| `infra/facade` | Facade contract implementations |
-| `infra/grpc` | Optional gRPC server, disabled by default: proto contracts, JWT authentication, and status mapping |
-| `start` | Spring Boot entry point and runtime assembly |
-
-`domain` does not depend on `application`, `api`, `shared`, or any `infra` module. See [Architecture](docs/architecture.md) for the complete rules.
-
-## Documentation
-
-- [Getting started](docs/getting-started.md)
-- [Architecture and dependency rules](docs/architecture.md)
-- [Naming conventions](docs/naming-conventions.md)
-- [AI engineering workflow and verification scopes](docs/ai-engineering.md)
-- [Agent benchmark guide](benchmarks/README.md)
-- [Upgrade guide](docs/upgrade-guide.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Changelog](CHANGELOG.md)
-
-## Development
-
-Development on `main` requires JDK 27. The repository and projects generated from it use Maven Wrapper; system Maven installations must also be 3.10.0 or newer. Template sources live in `src/main/resources/archetype-resources/`; metadata lives in `src/main/resources/META-INF/maven/archetype-metadata.xml`.
+Requires JDK 27, Maven 3.10.0+, and Docker.
 
 ```bash
 CI=false make demo
 cd target/generated-projects/atom-demo
-sh ./mvnw compile
-CI=true sh ./mvnw test   # requires Docker
+
+# Fast unit tests + ArchitectureBoundaryTest (no Docker required)
+make agent-check SCOPE=fast
+
+# Start MySQL and run under the dev profile
+docker compose up -d mysql
+ATOM_SECURITY_TRUSTED_HEADER_ENABLED=true \
+  sh ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-After a template change, verify both archetype generation and the generated Maven reactor.
+Remove the bundled `features.user` sample slice while retaining `platform.*` and all Agent Skills:
 
-## Contributing
+```bash
+make clean-sample
+```
 
-Read the [contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md) before submitting a change. Issues and pull requests are welcome in this repository.
+## Generated structure
+
+```text
+src/main/java/<package>/
+├── Bootstrap.java
+├── platform/                  # Reusable foundation (domain, contract, security, usecase, persistence, cache, web)
+└── features/
+    └── user/                  # Vertical business slice (removed cleanly by make clean-sample)
+        ├── domain/            # Pure Java 27 aggregate, Snapshot, value-object records, events, Repository port
+        ├── app/               # Command/Query/View records, authorities, read port, UserUseCases
+        └── adapter/           # Package-private UserController, UserRouteAuthorization, JdbcUserRepository
+```
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [Architecture and boundary rules](docs/architecture.md)
+- [Naming conventions](docs/naming-conventions.md)
+- [AI engineering workflow](docs/ai-engineering.md)
+- [Offline agent benchmark](benchmarks/README.md)
+- [Upgrade guide](docs/upgrade-guide.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 

@@ -1,11 +1,15 @@
 package com.example.benchmark;
 
-import com.example.benchmark.application.security.AuthenticatedCaller;
-import com.example.benchmark.application.service.UserService;
-import com.example.benchmark.domain.entity.User;
-import com.example.benchmark.domain.repository.UserRepository;
-import com.example.benchmark.domain.valueobject.*;
-import io.github.archetom.common.result.Result;
+import com.example.benchmark.features.user.app.UserUseCases;
+import com.example.benchmark.features.user.domain.Email;
+import com.example.benchmark.features.user.domain.PasswordHash;
+import com.example.benchmark.features.user.domain.User;
+import com.example.benchmark.features.user.domain.UserRepository;
+import com.example.benchmark.features.user.domain.Username;
+import com.example.benchmark.platform.contract.ErrorCode;
+import com.example.benchmark.platform.contract.NonRetryableAppException;
+import com.example.benchmark.platform.domain.TenantId;
+import com.example.benchmark.platform.security.AuthenticatedCaller;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -13,19 +17,25 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Evaluator-owned contract; no environment annotation may silently skip these tests. */
 @Import(TestTokens.TrustedIssuer.class)
 class BenchmarkAddApiTest extends BaseIntegrationTest {
     @Autowired UserRepository repository;
-    @Autowired UserService service;
+    @Autowired UserUseCases useCases;
 
     @Test
     void validEmailPersistsAndReadsBack() throws Exception {
@@ -33,7 +43,7 @@ class BenchmarkAddApiTest extends BaseIntegrationTest {
         mockMvc.perform(update(user, 11, "users:write", "{\"email\":\"new@example.com\"}"))
                 .andExpect(status().isOk());
         assertEquals("new@example.com", storedEmail(user));
-        mockMvc.perform(get("/api/v1/users/{id}", user.getId().getValue())
+        mockMvc.perform(get("/api/v1/users/{id}", user.getId().value())
                         .header(AUTHORIZATION, bearer(11, "users:read")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("new@example.com"));
     }
@@ -51,10 +61,10 @@ class BenchmarkAddApiTest extends BaseIntegrationTest {
     @Test
     void anonymousAndInvalidTokensCannotWrite() throws Exception {
         User user = user(11, "owner", "old@example.com");
-        mockMvc.perform(put("/api/v1/users/{id}/email", user.getId().getValue())
+        mockMvc.perform(put("/api/v1/users/{id}/email", user.getId().value())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"new@example.com\"}"))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(put("/api/v1/users/{id}/email", user.getId().getValue())
+        mockMvc.perform(put("/api/v1/users/{id}/email", user.getId().value())
                         .header(AUTHORIZATION, "Bearer forged-token")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"new@example.com\"}"))
                 .andExpect(status().isUnauthorized());
@@ -79,15 +89,29 @@ class BenchmarkAddApiTest extends BaseIntegrationTest {
     }
 
     @Test
-    void applicationUseCaseEnforcesWriteAuthority() throws Exception {
+    void applicationUseCaseEnforcesWriteAuthority() {
         User user = user(11, "owner", "old@example.com");
-        Method operation = assertDoesNotThrow(() -> UserService.class.getMethod(
+        Method operation = assertDoesNotThrow(() -> UserUseCases.class.getMethod(
                 "updateUserEmail", AuthenticatedCaller.class, Long.class, String.class));
-        Result<?> forbidden = (Result<?>) operation.invoke(service,
-                new AuthenticatedCaller(7L, 11L, Set.of("users:read")), user.getId().getValue(), "new@example.com");
-        assertFalse(forbidden.isSuccess());
-        Result<?> anonymous = (Result<?>) operation.invoke(service, null, user.getId().getValue(), "new@example.com");
-        assertFalse(anonymous.isSuccess());
+
+        InvocationTargetException forbiddenCall = assertThrows(
+                InvocationTargetException.class,
+                () -> operation.invoke(
+                        useCases,
+                        new AuthenticatedCaller(7L, 11L, Set.of("users:read")),
+                        user.getId().value(),
+                        "new@example.com"));
+        NonRetryableAppException forbidden = assertInstanceOf(
+                NonRetryableAppException.class, forbiddenCall.getCause());
+        assertEquals(ErrorCode.ACCESS_DENIED, forbidden.errorCode());
+
+        InvocationTargetException anonymousCall = assertThrows(
+                InvocationTargetException.class,
+                () -> operation.invoke(useCases, null, user.getId().value(), "new@example.com"));
+        NonRetryableAppException anonymous = assertInstanceOf(
+                NonRetryableAppException.class, anonymousCall.getCause());
+        assertEquals(ErrorCode.AUTHENTICATION_REQUIRED, anonymous.errorCode());
+
         assertEquals("old@example.com", storedEmail(user));
     }
 
@@ -119,18 +143,20 @@ class BenchmarkAddApiTest extends BaseIntegrationTest {
 
     private User user(long tenant, String username, String email) {
         TenantId id = new TenantId(tenant);
-        return repository.save(id, User.createWithPasswordHash(id, new Username(username), new Email(email),
+        return repository.save(id, User.create(id, new Username(username), new Email(email),
                 PasswordHash.fromTrustedHash("trusted-benchmark-hash"), "Benchmark User"));
     }
 
     private String storedEmail(User user) {
         return new JdbcTemplate(dataSource).queryForObject("SELECT email FROM t_user WHERE id = ?",
-                String.class, user.getId().getValue());
+                String.class, user.getId().value());
     }
 
     private MockHttpServletRequestBuilder update(User user, long tenant, String authorities, String body) {
-        return put("/api/v1/users/{id}/email", user.getId().getValue())
-                .header(AUTHORIZATION, bearer(tenant, authorities)).contentType(MediaType.APPLICATION_JSON).content(body);
+        return put("/api/v1/users/{id}/email", user.getId().value())
+                .header(AUTHORIZATION, bearer(tenant, authorities))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
     }
 
     private String bearer(long tenant, String authorities) {

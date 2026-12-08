@@ -1,73 +1,70 @@
 # HTTP API reference
 
-This page documents the bundled User example. OpenAPI JSON is available at `/v3/api-docs` and Swagger UI at `/swagger-ui/index.html` in development. Production disables both by default.
+This document describes the bundled `features.user` vertical-slice example (`make clean-sample` removes it). In development, OpenAPI JSON is served at `/v3/api-docs` and Swagger UI at `/swagger-ui/index.html`.
 
 ## Authentication
 
-All `/api/v1/users` operations require an authenticated principal and a tenant. The development adapter accepts `X-Dev-User-Id` and `X-Dev-Tenant-Id` only when the `dev` or `test` profile is active and `ATOM_SECURITY_TRUSTED_HEADER_ENABLED=true`.
+All `/api/v1/users/**` routes require an authenticated principal with a positive actor ID and tenant ID:
 
-These headers are development credentials, not a production authentication protocol. See [configuration](configuration.md) for production authentication requirements.
+- **Production**: `Authorization: Bearer <jwt>` verified against the configured issuer.
+- **Local dev / test** (only under `(dev | test) & !prod` when `ATOM_SECURITY_TRUSTED_HEADER_ENABLED=true`): `X-Dev-User-Id` and `X-Dev-Tenant-Id` positive integer headers.
 
-## Operations
+## Endpoints
 
-| Method and path | Authority | Input | Success body |
+| Method and path | Required authority | Request | Success response (`200`) |
 | --- | --- | --- | --- |
-| `POST /api/v1/users` | `users:write` | `UserCreateRequest` JSON | `UserResponse` |
-| `GET /api/v1/users/{userId}` | `users:read` | Positive numeric path ID | `UserResponse` |
-| `GET /api/v1/users` | `users:read` | Query parameters below | `UserPageResponse` |
-| `PUT /api/v1/users/{userId}/status` | `users:write` | `status` query parameter | Empty success body |
-| `DELETE /api/v1/users/{userId}` | `users:delete` | Positive numeric path ID | Empty success body |
+| `POST /api/v1/users` | `users:write` | `CreateUserCommand` JSON | `UserView` JSON |
+| `GET /api/v1/users/{userId}` | `users:read` | Positive path `userId` | `UserView` JSON |
+| `GET /api/v1/users` | `users:read` | `UserQuery` query params | `PageResult<UserView>` JSON |
+| `PUT /api/v1/users/{userId}/status` | `users:write` | `status` query param (`ACTIVE`, `INACTIVE`, `LOCKED`) | Empty body |
+| `DELETE /api/v1/users/{userId}` | `users:delete` | Positive path `userId` | Empty body |
 
-## Create request
+### `CreateUserCommand` payload
 
 ```json
 {
-  "username": "alice",
+  "username": "alice_01",
   "email": "alice@example.com",
-  "phoneNumber": "+12025550123",
-  "password": "correct horse battery staple",
+  "phoneNumber": "+8613800138000",
+  "password": "Password123",
   "realName": "Alice Example"
 }
 ```
 
-Passwords are write-only, contain 12–64 Unicode characters, remain within BCrypt's 72-byte UTF-8 input limit, and never appear in responses or logs. Phone numbers use E.164 form, including the leading `+` and country code.
+Passwords must be 8–128 characters containing both letters and digits, are hashed with BCrypt outside the DB transaction, and never appear in responses or logs. Phone numbers use E.164 format and are returned only as `maskedPhoneNumber` (e.g. `+861*****8000`). `UserView` never exposes `tenantId`.
 
-## Query parameters
+### `GET /api/v1/users` pagination & filters
 
-| Name | Type | Default | Constraint |
-| --- | --- | --- | --- |
-| `page` | integer | `1` | `1` through `1,000,000` |
-| `size` | integer | `20` | `1` through `200` |
-| `username` | string | — | At most 50 characters |
-| `email` | string | — | Valid email address |
-| `status` | string | — | One of the status values below |
+Query parameters: `page` (default `1`, `>= 1`), `size` (default `20`, `1..100`), optional `username`, `email`, and `status` (`ACTIVE`, `INACTIVE`, `LOCKED`). Soft-deleted users (`DELETED`) are excluded.
 
-`UserPageResponse` contains `pageNum`, `pageSize`, `totalNum`, and an `objectList` of `UserResponse`. `totalNum` is always non-negative. The API does not expose the generic internal pager or its metadata carrier, so generated clients retain the item type.
-
-## User status
-
-Public status values are `ACTIVE`, `INACTIVE`, and `LOCKED`. `DELETED` represents soft deletion and is changed only through the delete operation. List queries exclude deleted users unless a dedicated administrative use case explicitly requests them.
-
-## Error response
-
-Errors have a stable public shape:
+Response shape (`PageResult<UserView>`):
 
 ```json
 {
-  "errCode": "DE0311000101",
-  "errMsg": "Invalid request"
+  "items": [ { "id": 1, "username": "alice_01", "status": "ACTIVE" } ],
+  "total": 1,
+  "page": 1,
+  "size": 20,
+  "totalPages": 1
 }
 ```
 
-| HTTP status | Meaning |
-| --- | --- |
-| `400` | Invalid syntax, validation failure, or unsupported status transition |
-| `401` | Authentication is missing or invalid |
-| `403` | The authenticated caller lacks the required authority |
-| `404` | The tenant-scoped resource or the route does not exist |
-| `405` | The route does not support the HTTP method; `Allow` lists the supported methods |
-| `409` | A unique value, aggregate version, or database lock acquisition conflicts |
-| `422` | Another stable domain rule rejected the operation |
-| `500` | Unexpected internal failure; internal details are not exposed |
+## Error response (`ApiError`)
 
-Every response, including errors, carries an `X-Request-Id` header. Quote it when reporting a problem so the request can be matched to server logs.
+```json
+{
+  "errCode": "DE01B1001302",
+  "errMsg": "Username already exists",
+  "requestId": "6f9c2d10-..."
+}
+```
+
+| HTTP status | Condition |
+| --- | --- |
+| `400` | Bean validation failure or `InvalidValueException` |
+| `401` | Missing or invalid credentials |
+| `403` | Authenticated caller lacks the required `users:*` authority |
+| `404` | User does not exist, belongs to another tenant, or is soft-deleted |
+| `409` | Duplicate username/email in tenant, optimistic-lock `version` conflict, or lock timeout |
+| `422` | Domain transition rule violation (`UserDomainException`, e.g. deleting an admin or setting `DELETED` via status update) |
+| `500` | Unexpected internal error (details masked; correlate with `X-Request-Id` in server logs) |

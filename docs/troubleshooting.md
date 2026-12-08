@@ -41,7 +41,7 @@ java -version
 **Fix:** Select one when starting the application:
 
 ```bash
-SPRING_PROFILES_ACTIVE=dev sh ./mvnw -pl start -am spring-boot:run
+SPRING_PROFILES_ACTIVE=dev sh ./mvnw spring-boot:run
 ```
 
 For `prod`, also set all three required datasource environment variables. Missing production credentials stop startup.

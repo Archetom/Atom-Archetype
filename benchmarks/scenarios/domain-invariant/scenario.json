@@ -5,7 +5,7 @@
   "acceptance": [
     {
       "source": "domain-invariant/BenchmarkDomainInvariantTest.java",
-      "destination": "start/src/test/java/com/example/benchmark/BenchmarkDomainInvariantTest.java",
+      "destination": "src/test/java/com/example/benchmark/BenchmarkDomainInvariantTest.java",
       "className": "com.example.benchmark.BenchmarkDomainInvariantTest",
       "methods": [
         {

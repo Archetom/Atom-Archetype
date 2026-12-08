@@ -2,11 +2,27 @@
 
 All notable architecture, compatibility, and security changes are documented here. Atom Archetype follows semantic versioning for generated-project contracts.
 
-## [Unreleased]
+## [Unreleased] — 3.0.0-SNAPSHOT (Agent-Native Architecture)
+
+### Added
+
+- `TenantJdbcSupport` (`platform.persistence`) wrapping Spring `JdbcClient` with mandatory `TenantId` binding, generated-key extraction, optimistic-lock `version` checks, and unique-constraint helper translation
+- `@CurrentCaller` Spring MVC argument resolver injecting verified `AuthenticatedCaller` instances directly into package-private controllers without a `Facade` intermediary
+- functional `CommandTemplate` and `QueryTemplate` in `platform.usecase` supporting pre-transaction `prepare`, cache short-circuiting without borrowing a DB connection, and independent `REQUIRES_NEW` / `REPEATABLE_READ` transactions
+- self-contained `PageResult<T>`, `ApiError`, `ErrorCode`, and `AppException` Java 27 contracts in `platform.contract`, eliminating the external `atom-common` binary dependency
+- bytecode-enforced `TenantId` parameter checks on all feature repository ports/adapters, package-private adapter checks, cross-feature encapsulation rules, Lombok/MapStruct/`ThreadLocal` prohibitions, and actionable `Fix:` self-healing messages in `ArchitectureBoundaryTest`
+- lightweight CQRS read-projection port (`UserQueryRepository`) projecting SQL directly to immutable `UserView` records
 
 ### Changed
 
-- Upgrade generated applications to Spring Boot 4.2.0 and refresh independently managed dependencies.
+- **breaking:** collapse the 11-module Maven reactor into a single-module vertical-slice layout (`platform.*` + `features.<name>.{domain,app,adapter}`)
+- **breaking:** replace MyBatis-Plus, Mapper XML, `*PO`, and MapStruct `*POConverter` with Spring `JdbcClient`, `TenantJdbcSupport`, and Java 27 `record` snapshots/views
+- **breaking:** replace stateful anonymous `ServiceOperation` inner classes, `*Service`/`*ServiceImpl` single-implementation pairs, `*VO`, and `UserFacade`/`UserFacadeImpl` with concrete `*UseCases` returning typed `record` contracts directly from controllers
+- upgrade generated applications to Spring Boot 4.2.0, bundle Apache Maven 3.10.2 in the checksum-pinned wrapper, refresh third-party/plugin releases (Groovy 6.0.1, Maven Script Interpreter 1.10, Versions Maven Plugin 2.26.0, Commons Lang 3.22.0, Jackson 3.3.0/2.23.0, Logback 1.6.8, Lettuce 7.9.0.RELEASE, Mockito 5.25.0, Flyway 13.13.0, SpringDoc OpenAPI 3.2.1, Guava 33.8.0-jre, Error Prone 2.53.0), pin Docker services to MySQL 26.10.0.1 and Redis 8.12.1-alpine, and align all Agent Skills, guides, verification scripts, and offline `benchmarks/` scenarios with the 3.0 vertical-slice architecture
+
+### Removed
+
+- **breaking:** remove Lombok, MapStruct, `lombok-mapstruct-binding`, MyBatis-Plus, external `io.github.archetom:atom-common`, and the bundled `infra/grpc` module
 
 ## [2.3.0] — 2026-10-29
 

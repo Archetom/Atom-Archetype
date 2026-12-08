@@ -1,7 +1,7 @@
 #set( $dollar = '$' )
 spring:
   application:
-    name: ${rootArtifactId}
+    name: ${artifactId}
   jackson:
     time-zone: UTC
   flyway:
@@ -15,8 +15,8 @@ spring:
       mode: never
   task:
     execution:
-      # Runs @Async work such as application event listeners.
-      thread-name-prefix: ${rootArtifactId}-task-
+      # Runs @Async work such as application event handlers.
+      thread-name-prefix: ${artifactId}-task-
       pool:
         core-size: 5
         max-size: 10
@@ -26,24 +26,11 @@ spring:
         # Let in-flight post-commit work finish during graceful shutdown.
         await-termination: true
         await-termination-period: 30s
-  grpc:
-    server:
-      # gRPC is opt-in through atom.grpc.enabled. Enabling it also requires a JWT decoder,
-      # for example spring.security.oauth2.resourceserver.jwt.issuer-uri.
-      enabled: ${dollar}{atom.grpc.enabled:false}
 
 logging:
   file:
     # Directory for the rolling files written by logback-spring.xml.
     path: ./logs/app
-
-mybatis-plus:
-  configuration:
-    map-underscore-to-camel-case: true
-    cache-enabled: false
-    call-setters-on-nulls: true
-    jdbc-type-for-null: 'null'
-  mapper-locations: classpath*:mapper/**/*.xml
 
 atom:
   api:
@@ -56,8 +43,6 @@ atom:
       enabled: false
       authorities: ""
   redis:
-    enabled: false
-  grpc:
     enabled: false
 
 management:
@@ -81,7 +66,7 @@ management:
       percentiles:
         http.server.requests: 0.5, 0.95, 0.99
     tags:
-      application: ${rootArtifactId}
+      application: ${artifactId}
   prometheus:
     metrics:
       export:

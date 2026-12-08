@@ -14,7 +14,7 @@ springdoc:
   swagger-ui:
     enabled: ${dollar}{SPRINGDOC_SWAGGER_UI_ENABLED:false}
 
-# Bearer JWT authentication for HTTP and gRPC comes from Spring Boot's resource-server settings,
+# Bearer JWT authentication comes from Spring Boot's resource-server settings,
 # for example SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI. Without them every API request returns 401.
 # Production never trusts caller-controlled identity headers.
 atom:

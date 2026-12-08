@@ -8,7 +8,7 @@ script="$repository/src/main/resources/archetype-resources/scripts/agent-check.s
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/atom-agent-check-test.XXXXXX")
 fixture=$(cd "$fixture" && pwd -P)
 trap 'rm -rf -- "$fixture"' EXIT
-mkdir -p "$fixture/tmp" "$fixture/bin" "$fixture/app/start" "$fixture/app/domain" \
+mkdir -p "$fixture/tmp" "$fixture/bin" "$fixture/app/src/main/java" \
     "$fixture/root/src/main/resources/META-INF/maven" "$fixture/root/scripts"
 export TMPDIR="$fixture/tmp"
 touch "$fixture/app/pom.xml" "$fixture/root/pom.xml" \
@@ -18,8 +18,8 @@ cat > "$fixture/app/mvnw" <<'SH'
 printf '%s|CI=%s|%s\n' "$PWD" "$CI" "$*" >> "$TRACE"
 if [ "${FAKE_REPORTS:-yes}" = yes ]; then
     case " $* " in
-        *' test '*) mkdir -p domain/target/surefire-reports
-                    printf '<testsuite tests="1" failures="0"/>\n' > domain/target/surefire-reports/TEST-Fixture.xml ;;
+        *' test '*) mkdir -p target/surefire-reports
+                    printf '<testsuite tests="1" failures="0"/>\n' > target/surefire-reports/TEST-Fixture.xml ;;
     esac
 fi
 # Misleading log text must never control the result.

@@ -2,9 +2,15 @@ def projectDir = new File(basedir as File, 'project/generated-app')
 
 assert new File(projectDir, 'pom.xml').isFile()
 assert new File(projectDir,
-        'api/src/main/java/com/example/generated/api/dto/response/UserPageResponse.java').isFile()
+        'src/main/java/com/example/generated/Bootstrap.java').isFile()
 assert new File(projectDir,
-        'application/src/main/java/com/example/generated/application/service/template/QueryServiceTemplate.java').isFile()
+        'src/main/java/com/example/generated/platform/usecase/CommandTemplate.java').isFile()
+assert new File(projectDir,
+        'src/main/java/com/example/generated/platform/usecase/QueryTemplate.java').isFile()
+assert new File(projectDir,
+        'src/main/java/com/example/generated/platform/persistence/TenantJdbcSupport.java').isFile()
+assert new File(projectDir,
+        'src/main/java/com/example/generated/features/user/domain/User.java').isFile()
 assert new File(projectDir, 'README.md').text.contains('## 快速开始')
 
 // The fixture is copied under target; locate the source without assuming that depth.
@@ -16,6 +22,7 @@ while (repositoryDir != null &&
 assert repositoryDir != null : 'Cannot locate archetype sources for unfiltered-file verification'
 def templateDir = new File(repositoryDir, 'src/main/resources/archetype-resources')
 assert !new File(projectDir, 'CLAUDE.md').exists()
+assert !new File(projectDir, 'lombok.config').exists()
 def unfilteredFiles = ['AGENTS.md', 'clean.sh', 'mvnw', 'mvnw.cmd',
                        '.mvn/wrapper/maven-wrapper.properties']
 ['docs', '.agents/skills', 'scripts'].each { directory ->
@@ -61,7 +68,6 @@ assert report.status == 'blocked'
 assert report.checks.any { it.name == 'changed-file-whitespace' && it.status == 'skipped' }
 
 // Check the relative Markdown links as delivered, including nested skill paths.
-// This checks documentation markup only; architecture/security rules use Java tests.
 projectDir.eachFileRecurse { file ->
     if (file.isFile() && !file.path.contains(File.separator + 'target' + File.separator) &&
             (file.name.endsWith('.md') || file.name == 'llms.txt')) {
@@ -85,26 +91,31 @@ projectDir.eachFileRecurse { file ->
     }
 }
 
-assert new File(projectDir, 'pom.xml').text.contains('<version>${atom.common.version}</version>')
-// GHSA-xxph-c9ww-hj94 is fixed in Guava 33.7.2; generated dependency management must not downgrade it.
 def generatedPom = new File(projectDir, 'pom.xml').text
+assert !generatedPom.contains('lombok')
+assert !generatedPom.contains('mapstruct')
+assert !generatedPom.contains('atom-common')
+assert !generatedPom.contains('mybatis')
+// GHSA-xxph-c9ww-hj94 is fixed in Guava 33.7.2; generated dependency management must not downgrade it.
 def guavaVersion = (generatedPom =~ /<guava.version>([^<]+)<\/guava.version>/)[0][1]
 assert guavaVersion.endsWith('-jre')
 assert new org.apache.maven.artifact.versioning.ComparableVersion(guavaVersion) >=
         new org.apache.maven.artifact.versioning.ComparableVersion('33.7.2-jre')
 assert generatedPom.contains('<version>${guava.version}</version>')
+
 assert new File(projectDir,
-        'application/src/main/java/com/example/generated/application/service/template/CommandServiceTemplate.java')
-        .text.contains('@Value("${spring.application.name}")')
-assert new File(projectDir, 'infra/persistence/src/main/resources/mapper/UserMapper.xml')
-        .text.contains('#{tenantId}')
+        'src/main/java/com/example/generated/platform/security/BCryptPasswordHasher.java')
+        .text.contains('@Value("${atom.security.password.bcrypt-strength:12}")')
+assert new File(projectDir,
+        'src/main/java/com/example/generated/features/user/adapter/JdbcUserRepository.java')
+        .text.contains('tenant_id = :tenantId')
 assert new File(projectDir, 'conf/logback-spring.xml').text.contains('${LOG_PATTERN}')
 // The test profile enables trusted headers, so it must stay a test resource outside the runtime jar.
 assert !new File(projectDir, 'conf/application-test.yml').exists()
-assert new File(projectDir, 'start/src/test/resources/application-test.yml')
+assert new File(projectDir, 'src/test/resources/application-test.yml')
         .text.contains('name: generated-app-test')
 assert new File(projectDir,
-        'start/src/test/java/com/example/generated/UserControllerIntegrationTest.java')
+        'src/test/java/com/example/generated/features/user/UserIntegrationTest.java')
         .text.contains('jsonPath("$.username")')
 
 def unresolved = ['${dollar}', '${pound}', '${symbol_dollar}', '${symbol_pound}',

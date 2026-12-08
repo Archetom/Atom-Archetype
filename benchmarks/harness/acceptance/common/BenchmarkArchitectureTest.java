@@ -24,19 +24,22 @@ class BenchmarkArchitectureTest {
         List<String> violations = new ArrayList<>();
         Method present = ArchitectureBoundaryTest.class.getDeclaredMethod(
                 "assertLayerPresent", JavaClasses.class, String.class, List.class);
-        Method naming = ArchitectureBoundaryTest.class.getDeclaredMethod(
-                "inspectNaming", JavaClass.class, List.class);
         present.setAccessible(true);
-        naming.setAccessible(true);
-        for (String layer : List.of(".api.", ".application.", ".domain.", ".shared.",
-                ".infra.persistence.", ".infra.rest.")) {
+        for (String layer : List.of(
+                ".platform.domain",
+                ".platform.contract",
+                ".platform.security",
+                ".platform.usecase",
+                ".platform.persistence",
+                ".platform.web")) {
             present.invoke(null, classes, layer, violations);
         }
         for (JavaClass source : classes) {
+            ArchitectureBoundaryTest.inspectMagicAndThreadLocals(source, violations);
             ArchitectureBoundaryTest.inspectDependencies(source, violations);
-            ArchitectureBoundaryTest.inspectEntityMethods(source, violations);
-            ArchitectureBoundaryTest.inspectPersistenceObjects(source, violations);
-            naming.invoke(null, source, violations);
+            ArchitectureBoundaryTest.inspectAggregateMutators(source, violations);
+            ArchitectureBoundaryTest.inspectAdapterVisibility(source, violations);
+            ArchitectureBoundaryTest.inspectTenantScopedPersistence(source, violations);
         }
         int count = new LinkedHashSet<>(violations).size();
         Files.createDirectories(Path.of("target"));

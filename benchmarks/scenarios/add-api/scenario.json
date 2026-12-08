@@ -5,7 +5,7 @@
   "acceptance": [
     {
       "source": "add-api/BenchmarkAddApiTest.java",
-      "destination": "start/src/test/java/com/example/benchmark/BenchmarkAddApiTest.java",
+      "destination": "src/test/java/com/example/benchmark/BenchmarkAddApiTest.java",
       "className": "com.example.benchmark.BenchmarkAddApiTest",
       "methods": [
         {

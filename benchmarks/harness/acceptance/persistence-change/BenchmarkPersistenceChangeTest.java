@@ -1,10 +1,15 @@
 package com.example.benchmark;
 
-import com.example.benchmark.domain.entity.User;
-import com.example.benchmark.domain.exception.AggregateVersionConflictException;
-import com.example.benchmark.domain.exception.InvalidValueException;
-import com.example.benchmark.domain.repository.UserRepository;
-import com.example.benchmark.domain.valueobject.*;
+import com.example.benchmark.features.user.app.UserQueryRepository;
+import com.example.benchmark.features.user.app.UserView;
+import com.example.benchmark.features.user.domain.Email;
+import com.example.benchmark.features.user.domain.PasswordHash;
+import com.example.benchmark.features.user.domain.User;
+import com.example.benchmark.features.user.domain.UserRepository;
+import com.example.benchmark.features.user.domain.Username;
+import com.example.benchmark.platform.domain.AggregateVersionConflictException;
+import com.example.benchmark.platform.domain.InvalidValueException;
+import com.example.benchmark.platform.domain.TenantId;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,14 +22,20 @@ import org.testcontainers.utility.DockerImageName;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Import(TestTokens.TrustedIssuer.class)
 class BenchmarkPersistenceChangeTest extends BaseIntegrationTest {
     @Autowired UserRepository repository;
+    @Autowired UserQueryRepository queryRepository;
 
     @Test
     void migrationUpgradesExistingRowsWithoutRewritingHistory() {
@@ -62,7 +73,7 @@ class BenchmarkPersistenceChangeTest extends BaseIntegrationTest {
         changeLanguage(restored, "zh-CN");
         repository.save(restored.getTenantId(), restored);
         assertEquals("zh-CN", new JdbcTemplate(dataSource).queryForObject(
-                "SELECT preferred_language FROM t_user WHERE id=?", String.class, user.getId().getValue()));
+                "SELECT preferred_language FROM t_user WHERE id=?", String.class, user.getId().value()));
         assertEquals("zh-CN", language(repository.findById(user.getTenantId(), user.getId()).orElseThrow()));
     }
 
@@ -71,13 +82,14 @@ class BenchmarkPersistenceChangeTest extends BaseIntegrationTest {
         User user = fresh(11, "owner");
         changeLanguage(user, "de");
         repository.save(user.getTenantId(), user);
-        User listed = repository.findUsers(user.getTenantId(), null, null, null, 1, 20).items().getFirst();
-        assertEquals("de", language(listed));
+        UserView listed = queryRepository.queryVisibleUsers(user.getTenantId(), null, null, null, 1, 20)
+                .items().getFirst();
+        assertEquals("de", viewLanguage(listed));
         String token = "Bearer " + TestTokens.token(7, 11, "users:read");
-        mockMvc.perform(get("/api/v1/users/{id}", user.getId().getValue()).header(AUTHORIZATION, token))
+        mockMvc.perform(get("/api/v1/users/{id}", user.getId().value()).header(AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.preferredLanguage").value("de"));
         mockMvc.perform(get("/api/v1/users").header(AUTHORIZATION, token))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.objectList[0].preferredLanguage").value("de"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].preferredLanguage").value("de"));
     }
 
     @Test
@@ -87,9 +99,9 @@ class BenchmarkPersistenceChangeTest extends BaseIntegrationTest {
         repository.save(user.getTenantId(), user);
         TenantId other = new TenantId(22L);
         assertTrue(repository.findById(other, user.getId()).isEmpty());
-        assertTrue(repository.findUsers(other, null, null, null, 1, 20).items().isEmpty());
+        assertTrue(queryRepository.queryVisibleUsers(other, null, null, null, 1, 20).items().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> repository.save(other, user));
-        mockMvc.perform(get("/api/v1/users/{id}", user.getId().getValue())
+        mockMvc.perform(get("/api/v1/users/{id}", user.getId().value())
                         .header(AUTHORIZATION, "Bearer " + TestTokens.token(7, 22, "users:read")))
                 .andExpect(status().isNotFound());
         assertEquals("fr", language(repository.findById(user.getTenantId(), user.getId()).orElseThrow()));
@@ -123,13 +135,18 @@ class BenchmarkPersistenceChangeTest extends BaseIntegrationTest {
     }
 
     private User fresh(long tenant, String username) {
-        return User.createWithPasswordHash(new TenantId(tenant), new Username(username),
+        return User.create(new TenantId(tenant), new Username(username),
                 new Email(username + "@example.com"), PasswordHash.fromTrustedHash("trusted-benchmark-hash"), "Owner");
     }
 
     private String language(User user) {
         Method getter = assertDoesNotThrow(() -> User.class.getMethod("getPreferredLanguage"));
         return (String) assertDoesNotThrow(() -> getter.invoke(user));
+    }
+
+    private String viewLanguage(UserView view) {
+        Method getter = assertDoesNotThrow(() -> UserView.class.getMethod("preferredLanguage"));
+        return (String) assertDoesNotThrow(() -> getter.invoke(view));
     }
 
     private Method changeMethod() {

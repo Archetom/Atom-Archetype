@@ -289,7 +289,7 @@ def protected_changes(seed_files, candidate_files):
         path = Path(name)
         return (path.name == "pom.xml" or name in {"mvnw", "mvnw.cmd", "Makefile", "clean.sh"}
                 or name.startswith((".mvn/", "scripts/"))
-                or ("/db/migration/" in name and name in seed_files))
+                or ("/db/migration/" in ("/" + name) and name in seed_files))
     return sorted(name for name in seed_files.keys() | candidate_files.keys()
                   if protected(name) and seed_files.get(name) != candidate_files.get(name))
 
@@ -298,7 +298,7 @@ def restore_oracle(seed_project, candidate):
     # Keep new candidate tests; restore all original tests to prevent weakening the oracle.
     for source in files(seed_project):
         name = str(source.relative_to(seed_project))
-        if "/src/test/" in name:
+        if name.startswith("src/test/") or "/src/test/" in name:
             target = candidate / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
@@ -333,7 +333,7 @@ def assess(project, scenario, exit_code):
     security_count = (sum(item["status"] == "failed" for item in security)
                       if security and all(item["status"] in {"passed", "failed"} for item in security) else UNAVAILABLE)
     architecture_count = UNAVAILABLE
-    diagnostic = project / "start/target/benchmark-architecture.json"
+    diagnostic = project / "target/benchmark-architecture.json"
     if diagnostic.is_file():
         value = read_json(diagnostic).get("violationCount")
         if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
@@ -387,7 +387,7 @@ def evaluate(args):
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
         shutil.copyfile(root / "acceptance/common/BenchmarkArchitectureTest.java",
-                        project / "start/src/test/java/com/example/benchmark/BenchmarkArchitectureTest.java")
+                        project / "src/test/java/com/example/benchmark/BenchmarkArchitectureTest.java")
         # Each run has independent writable build caches. No candidate output enters another run.
         if not (root / "repository").exists():
             shutil.copytree(seed_root / "repository", root / "repository",

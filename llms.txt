@@ -1,62 +1,40 @@
 # Atom Archetype
 
-> Atom Archetype is a Maven archetype that generates multi-module applications with Domain-Driven Design, explicit tenant context, secure HTTP defaults, MyBatis-Plus, Flyway, and optional Redis. Stable release 2.3.0 targets Java 27 and Spring Boot 4.1.2.
+> Atom Archetype is an Agent-Native Maven archetype that generates Java 27 and Spring Boot 4.2 single-module DDD applications with vertical feature slices (`platform` + `features.<name>`), explicit caller and tenant scope, Spring `JdbcClient`, Flyway, self-healing ArchUnit bytecode guardrails, and optional Redis.
 
 Canonical repository: https://github.com/Archetom/atom-archetype
 Maven coordinates: io.github.archetom:atom-archetype
-Current stable release: 2.3.0 (Maven Central, Java 27 non-LTS, Maven 3.10.0, atom-common 1.2.0)
-Previous stable release: 2.2.0 (Java 25)
-Development baseline: main (development branch, Spring Boot 4.2.0, Java 27 non-LTS)
-Legacy Maven Central release: 1.1.0 (Spring Boot 3.5 architecture)
+Development baseline: 3.0.0-SNAPSHOT (`main`, Agent-Native single-module vertical-slice DDD, Spring Boot 4.2.0, Java 27)
+Previous 2.x stable release: 2.3.0 (Maven Central, 11-module DDD baseline, Java 27, Spring Boot 4.1.2)
 License: MIT
 
 ## Start here
 
-- [Chinese README](https://github.com/Archetom/atom-archetype/blob/main/README.md): Simplified Chinese project overview and quick start.
-- [English README](https://github.com/Archetom/atom-archetype/blob/main/README.en.md): value proposition, stable generation command, architecture summary, security defaults, and compatibility.
-- [Getting started](https://github.com/Archetom/atom-archetype/blob/main/docs/getting-started.md): prerequisites, generation, local infrastructure, startup, testing, and production authentication.
-- [Architecture](https://github.com/Archetom/atom-archetype/blob/main/docs/architecture.md): module boundaries, request flow, tenant isolation, transactions, events, persistence, and cache ports.
-- [Naming conventions](https://github.com/Archetom/atom-archetype/blob/main/docs/naming-conventions.md): canonical names for API, domain, application, persistence, errors, and use-case events.
-- [Upgrade guide](https://github.com/Archetom/atom-archetype/blob/main/docs/upgrade-guide.md): Java 27/toolchain migration to 2.3.0 by generating and merging a reference project; earlier 2.x and legacy 1.1.0 contract changes.
-- [Release checklist](https://github.com/Archetom/atom-archetype/blob/main/docs/releasing.md): signing, Central validation, explicit Portal publication, tags, and post-release versioning.
-- [Troubleshooting](https://github.com/Archetom/atom-archetype/blob/main/docs/troubleshooting.md): Maven, Java, profiles, 401/403, tenant, Flyway, Redis, Testcontainers, and Velocity issues.
-- [Changelog](https://github.com/Archetom/atom-archetype/blob/main/CHANGELOG.md): release status and breaking changes.
-- [Security policy](https://github.com/Archetom/atom-archetype/blob/main/SECURITY.md): supported versions and private vulnerability reporting.
-- [Agent instructions](https://github.com/Archetom/atom-archetype/blob/main/AGENTS.md): repository-specific editing and verification rules.
-- [AI engineering workflow](docs/ai-engineering.md): maintainer verification scopes, generated Skills, and domain-contract guidance.
-- [Agent benchmark](benchmarks/README.md): optional offline task evaluation, independent acceptance tests, and comparable results; no model calls in normal CI.
+- [Chinese README](README.md): Simplified Chinese overview, Agent-Native 3.0 architecture, and quick start.
+- [English README](README.en.md): value proposition, generation commands, vertical-slice layout, security defaults, and AI workflows.
+- [Getting started](docs/getting-started.md): prerequisites, generation, local MySQL/Redis, startup, testing, and production JWT authentication.
+- [Architecture](docs/architecture.md): `platform` + `features.<name>` boundaries, request/command/query flow, lightweight CQRS, `TenantJdbcSupport`, and self-healing ArchUnit rules.
+- [Naming conventions](docs/naming-conventions.md): Java 27 `record` contracts, aggregates, snapshots, use cases, package-private adapters, and error codes.
+- [AI engineering workflow](docs/ai-engineering.md): maintainer verification scopes, generated Agent Skills, and domain-contract guidance.
+- [Agent benchmark](benchmarks/README.md): offline task evaluation, independent acceptance tests, and reference calibration.
+- [Upgrade guide](docs/upgrade-guide.md): migration notes across 3.0 and 2.x releases.
+- [Release checklist](docs/releasing.md): signing, Central validation, explicit Portal publication, and tagging.
+- [Troubleshooting](docs/troubleshooting.md): Maven, Java 27, profiles, 401/403, tenant scope, Flyway, Redis, Testcontainers, and Velocity escaping.
+- [Changelog](CHANGELOG.md): release history and breaking contract changes.
+- [Agent instructions](AGENTS.md): repository template-editing and verification rules.
 
-## Stable release generation
+## Local 3.0 generation
 
 ```bash
-mvn -B org.apache.maven.plugins:maven-archetype-plugin:3.4.1:generate \
-  -DarchetypeGroupId=io.github.archetom \
-  -DarchetypeArtifactId=atom-archetype \
-  -DarchetypeVersion=2.3.0 \
-  -DgroupId=com.example.orders \
-  -DartifactId=orders-service \
-  -Dpackage=com.example.orders \
-  -Dversion=1.0.0-SNAPSHOT
+CI=false make demo
+cd target/generated-projects/atom-demo
+CI=false sh ./mvnw test
 ```
 
-## Key architecture facts
+## Key 3.0 architecture facts
 
-- Generated modules: api, domain, shared, application, infra/external, infra/security, infra/persistence, infra/rest, infra/facade, infra/grpc (opt-in gRPC server), and start.
-- Domain is framework-neutral and never depends on application, API, shared, or infrastructure modules.
-- Application use cases receive AuthenticatedCaller and pass a required TenantId to repositories and tenant-scoped caches.
-- CommandServiceTemplate and QueryServiceTemplate execute typed ServiceOperation lifecycles.
-- Domain errors map to application errors; current names are ApplicationException, NonRetryableApplicationException, and UseCaseOperation.
-- Flyway migrations are the only schema source. MyBatis-Plus implements repository adapters and optimistic locking.
-- Cache/event side effects use AfterCommitExecutor. In-process events are not a durable outbox.
-- Redis is disabled by default; NoOpCacheService preserves behavior without Redis.
-- Business APIs are fail-closed. Trusted X-Dev-* identity headers are available only in explicitly enabled dev/test profiles and never grant client-supplied roles.
-
-## Maintainer guidance
-
-See [AGENTS.md](AGENTS.md) for template editing, skill use, and change-specific verification. Its generated application guide covers application invariants.
-
-Release 2.3.0 includes five generated Agent Skills and `make agent-check`, including conservative `SCOPE=affected` selection. The offline business-task benchmark remains repository-only. Existing applications receive these files by merging a generated reference; the archetype is not an application dependency that upgrades existing sources.
-
-## Optional generated-project documentation
-
-- The generated project also contains a docs/ directory with application-oriented architecture, configuration, object-layering, usage, and testing guidance. Root repository documentation is authoritative for maintaining and upgrading the archetype itself.
+- **Single Maven module, vertical slices**: `platform.{domain,contract,security,usecase,persistence,cache,web}` plus `features.<name>.{domain,app,adapter}`.
+- **Zero black-box codegen**: No Lombok, no MapStruct, no MyBatis-Plus, no gRPC, and no external `atom-common` wrapper jar; all contracts (`PageResult`, `ApiError`, `ErrorCode`) are transparent Java 27 `record` / `enum` types in the generated repository.
+- **Pure domain & lightweight CQRS**: `domain` is pure Java 27 with zero framework imports; writes go through aggregates and `version` optimistic locking (`TenantJdbcSupport`), while reads can project directly from SQL to immutable `*View` records.
+- **Fail-closed security & bytecode-locked tenancy**: Controllers use `@CurrentCaller AuthenticatedCaller`; `CommandTemplate` and `QueryTemplate` verify authorities via `CallerGuard` and pass `TenantId` explicitly. `ArchitectureBoundaryTest` verifies at bytecode level that every feature repository/query method accepts `TenantId` and emits actionable `Fix:` repair hints.
+- **Database & side effects**: Flyway (`src/main/resources/db/migration/`) is the sole schema source; `AfterCommitExecutor` isolates post-commit events and cache mutations; Redis is disabled by default (`NoOpCacheStore`).

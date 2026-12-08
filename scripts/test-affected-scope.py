@@ -18,8 +18,8 @@ SELECTOR = SCRIPTS / "affected-scope.py"
 RUNNER = SCRIPTS / "agent-check.sh"
 GIT = shutil.which("git")
 BASH = shutil.which("bash")
-DOMAIN_TEST = "domain/src/test/java/example/domain/EmailTest.java"
-APPLICATION_TEST = "application/src/test/java/example/application/assembler/MessageTest.java"
+DOMAIN_TEST = "src/test/java/example/features/user/domain/EmailTest.java"
+APPLICATION_TEST = "src/test/java/example/features/user/app/MessageTest.java"
 
 
 class AffectedScopeTest(unittest.TestCase):
@@ -34,14 +34,16 @@ class AffectedScopeTest(unittest.TestCase):
                         GIT_COMMITTER_NAME="Scope Test", GIT_COMMITTER_EMAIL="scope@example.invalid")
         self.git("init", "-q")
         for path, content in {
-            "pom.xml": "<project/>\n", "domain/pom.xml": "<project/>\n",
-            "application/pom.xml": "<project/>\n", ".gitignore": "target/\n",
-            "docs/guide.md": "Guide\n", "AGENTS.md": "Rules\n",
-            DOMAIN_TEST: "class EmailTest {}\n", APPLICATION_TEST: "class MessageTest {}\n",
+            "pom.xml": "<project/>\n",
+            ".gitignore": "target/\n",
+            "docs/guide.md": "Guide\n",
+            "AGENTS.md": "Rules\n",
+            "src/main/java/example/Bootstrap.java": "class Bootstrap {}\n",
+            DOMAIN_TEST: "class EmailTest {}\n",
+            APPLICATION_TEST: "class MessageTest {}\n",
             "mvnw": "exit 0\n",
         }.items():
             self.write(path, content)
-        (self.project / "start").mkdir()
         self.commit()
 
     def git(self, *args):
@@ -67,55 +69,57 @@ class AffectedScopeTest(unittest.TestCase):
 
     def test_tracked_domain_test(self):
         self.write(DOMAIN_TEST, "class EmailTest { int updated; }\n")
-        self.assertEqual(self.selection(), ("module-tests", "domain", "single-module-tests-only"))
+        self.assertEqual(self.selection(), ("fast", "features.user.domain", "single-slice-unit-tests-only"))
 
     def test_staged_application_test(self):
         self.write(APPLICATION_TEST, "class MessageTest { int updated; }\n")
         self.git("add", APPLICATION_TEST)
-        self.assertEqual(self.selection()[0:2], ("module-tests", "application"))
+        self.assertEqual(self.selection()[0:2], ("fast", "features.user.app"))
 
     def test_staged_edit_reversed_in_worktree_is_not_lost(self):
         self.write(DOMAIN_TEST, "class EmailTest { int updated; }\n")
         self.git("add", DOMAIN_TEST)
         self.write(DOMAIN_TEST, "class EmailTest {}\n")
-        self.assertEqual(self.selection()[0:2], ("module-tests", "domain"))
+        self.assertEqual(self.selection()[0:2], ("fast", "features.user.domain"))
 
     def test_untracked_test_and_prose(self):
-        self.write("domain/src/test/java/example/domain/NewTest.java", "class NewTest {}\n")
+        self.write("src/test/java/example/features/user/domain/NewTest.java", "class NewTest {}\n")
         self.write("docs/new.md", "New guide\n")
-        self.assertEqual(self.selection()[0:2], ("module-tests", "domain"))
+        self.assertEqual(self.selection()[0:2], ("fast", "features.user.domain"))
 
     def test_deleted_test(self):
         (self.project / DOMAIN_TEST).unlink()
-        self.assertEqual(self.selection()[0:2], ("module-tests", "domain"))
+        self.assertEqual(self.selection()[0:2], ("fast", "features.user.domain"))
 
     def test_renamed_test(self):
-        self.git("mv", DOMAIN_TEST, "domain/src/test/java/example/domain/RenamedTest.java")
-        self.assertEqual(self.selection()[0:2], ("module-tests", "domain"))
+        self.git("mv", DOMAIN_TEST, "src/test/java/example/features/user/domain/RenamedTest.java")
+        self.assertEqual(self.selection()[0:2], ("fast", "features.user.domain"))
 
-    def test_renamed_between_modules(self):
-        self.git("mv", DOMAIN_TEST, "application/src/test/java/example/application/assembler/MovedTest.java")
+    def test_renamed_between_slices(self):
+        self.git("mv", DOMAIN_TEST, "src/test/java/example/features/user/app/MovedTest.java")
         self.assert_full()
 
-    def test_cross_module_changes(self):
+    def test_cross_slice_changes(self):
         self.write(DOMAIN_TEST, "class EmailTest { int updated; }\n")
         self.write(APPLICATION_TEST, "class MessageTest { int updated; }\n")
         self.assert_full()
 
-    def test_parent_and_module_poms(self):
-        for path in ("pom.xml", "domain/pom.xml", "application/pom.xml"):
-            with self.subTest(path=path):
-                self.git("reset", "--hard", "HEAD")
-                self.write(path, "<project><version>2</version></project>\n")
-                self.assert_full()
+    def test_pom_requires_full(self):
+        self.write("pom.xml", "<project><version>2</version></project>\n")
+        self.assert_full()
 
     def test_sensitive_and_unknown_paths(self):
-        paths = ["api/src/main/java/Contract.java", "shared/src/test/java/UtilityTest.java",
-                 "domain/src/main/java/example/domain/valueobject/Email.java",
-                 "application/src/main/java/example/application/service/MessageService.java",
-                 "application/src/test/java/example/application/security/PolicyTest.java",
-                 "infra/persistence/src/main/resources/db/migration/V2__change.sql",
-                 "start/src/test/java/ArchitectureBoundaryTest.java", "unknown.dat"]
+        paths = [
+            "src/main/java/example/platform/contract/PageResult.java",
+            "src/test/java/example/platform/usecase/UtilityTest.java",
+            "src/main/java/example/features/user/domain/Email.java",
+            "src/main/java/example/features/user/app/UserUseCases.java",
+            "src/test/java/example/features/user/app/SecurityPolicyTest.java",
+            "src/test/java/example/features/user/UserIntegrationTest.java",
+            "src/main/resources/db/migration/V2__change.sql",
+            "src/test/java/example/ArchitectureBoundaryTest.java",
+            "unknown.dat",
+        ]
         for path in paths:
             with self.subTest(path=path):
                 self.write(path, "change\n")
@@ -127,11 +131,11 @@ class AffectedScopeTest(unittest.TestCase):
         self.assert_full()
         self.git("add", DOMAIN_TEST)
         self.write(DOMAIN_TEST, "class EmailTest {}\n")
-        self.assert_full()  # Index contents still require full validation.
+        self.assert_full()
         self.write(DOMAIN_TEST, "class EmailTest { TenantId tenant; }\n")
         self.commit()
         (self.project / DOMAIN_TEST).unlink()
-        self.assert_full()  # Deleting a sensitive test must not hide its old contents.
+        self.assert_full()
 
     def test_no_changes(self):
         self.assert_full()
@@ -159,11 +163,11 @@ class AffectedScopeTest(unittest.TestCase):
         self.assert_full()
 
     def test_symlink_and_control_character_path(self):
-        link = self.project / "domain/src/test/java/example/domain/Linked.java"
+        link = self.project / "src/test/java/example/features/user/domain/Linked.java"
         link.symlink_to(self.project / DOMAIN_TEST)
         self.assert_full()
         link.unlink()
-        self.write("domain/src/test/java/example/domain/Bad\nName.java", "class Other {}\n")
+        self.write("src/test/java/example/features/user/domain/Bad\nName.java", "class Other {}\n")
         self.assert_full()
 
     def test_archetype_prose_and_template_changes(self):
@@ -177,8 +181,8 @@ class AffectedScopeTest(unittest.TestCase):
     def prepare_runner(self):
         self.write("mvnw", '''#!/bin/sh
 printf '%s|%s\\n' "$CI" "$*" >> "$TRACE"
-mkdir -p domain/target/surefire-reports
-printf '<testsuite name="%s" tests="1"/>\\n' "$CI" > domain/target/surefire-reports/TEST-Fixture.xml
+mkdir -p target/surefire-reports
+printf '<testsuite name="%s" tests="1"/>\\n' "$CI" > target/surefire-reports/TEST-Fixture.xml
 if [ "${WAIT_FOR_SIGNAL:-no}" = yes ]; then
     touch "$READY"
     sleep 30
@@ -207,16 +211,16 @@ exit 0
             self.assertTrue(list(Path(path).glob("TEST-*.xml")), path)
         return process, result
 
-    def test_real_git_selection_drives_reactor(self):
+    def test_real_git_selection_drives_fast_single_module_suite(self):
         self.prepare_runner()
         self.write(DOMAIN_TEST, "class EmailTest { int updated; }\n")
         process, result = self.run_affected()
         self.assertEqual(process.returncode, 0, process.stderr)
         self.assertEqual(result["scope"], "affected")
-        self.assertEqual(result["selectedScope"], "module-tests")
-        self.assertEqual(result["selectedModules"], ["domain"])
+        self.assertEqual(result["selectedScope"], "fast")
+        self.assertEqual(result["selectedModules"], ["features.user.domain"])
         trace = (self.base / "trace").read_text()
-        self.assertIn("false|-B -ntp -pl domain -am test", trace)
+        self.assertIn("false|-B -ntp test", trace)
         self.assertNotIn("docker", trace)
 
     def test_full_fallback_preserves_unit_and_integration_reports(self):

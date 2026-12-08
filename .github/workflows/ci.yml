@@ -41,7 +41,7 @@ jobs:
           cache-dependency-path: |
             .mvn/wrapper/maven-wrapper.properties
             pom.xml
-            src/main/resources/archetype-resources/**/pom.xml
+            src/main/resources/archetype-resources/pom.xml
 
       - name: Resolve project coordinates
         id: coordinates
@@ -128,8 +128,8 @@ jobs:
         working-directory: ${{ runner.temp }}/atom-demo
         shell: bash
         run: |
-          test -f start/target/classes/application.yml
-          test ! -e start/target/classes/application-test.yml
+          test -f target/classes/application.yml
+          test ! -e target/classes/application-test.yml
           test ! -e conf/application-test.yml
 
       - name: Run generated project tests without Docker

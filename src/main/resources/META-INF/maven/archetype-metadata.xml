@@ -10,11 +10,35 @@
         </requiredProperty>
     </requiredProperties>
     <fileSets>
+        <fileSet filtered="true" packaged="true" encoding="UTF-8">
+            <directory>src/main/java</directory>
+            <includes>
+                <include>**/*.java</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="true" encoding="UTF-8">
+            <directory>src/main/resources</directory>
+            <includes>
+                <include>**/*</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="true" packaged="true" encoding="UTF-8">
+            <directory>src/test/java</directory>
+            <includes>
+                <include>**/*.java</include>
+            </includes>
+        </fileSet>
+        <!-- Runtime profiles come from conf/; test-only profiles stay out of the production jar. -->
+        <fileSet filtered="true" encoding="UTF-8">
+            <directory>src/test/resources</directory>
+            <includes>
+                <include>**/*</include>
+            </includes>
+        </fileSet>
         <fileSet filtered="true" encoding="UTF-8">
             <directory/>
             <includes>
                 <include>__gitignore__</include>
-                <include>lombok.config</include>
                 <include>Makefile</include>
                 <include>*.yml</include>
                 <include>conf/*</include>
@@ -29,7 +53,7 @@
                 <include>LICENSE</include>
             </includes>
         </fileSet>
-        <!-- Keep scripts and wrapper configuration unfiltered: ${...} expressions are not Velocity here. -->
+        <!-- Keep scripts, guides, skills, and wrapper configuration unfiltered. -->
         <fileSet filtered="false" encoding="UTF-8">
             <directory/>
             <includes>
@@ -52,7 +76,6 @@
                 <include>**/*</include>
             </includes>
         </fileSet>
-        <!-- add docs directory -->
         <fileSet filtered="false" encoding="UTF-8">
             <directory>docs</directory>
             <includes>
@@ -60,194 +83,4 @@
             </includes>
         </fileSet>
     </fileSets>
-    <modules>
-        <!-- api -->
-        <module id="${rootArtifactId}-api" dir="api" name="${rootArtifactId}-api">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- common -->
-        <module id="${rootArtifactId}-shared" dir="shared" name="${rootArtifactId}-shared">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- application -->
-        <module id="${rootArtifactId}-application" dir="application" name="${rootArtifactId}-application">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- domain -->
-        <module id="${rootArtifactId}-domain" dir="domain" name="${rootArtifactId}-domain">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- infra-external -->
-        <module id="${rootArtifactId}-infra-external" dir="infra/external" name="${rootArtifactId}-infra-external">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- infra-security -->
-        <module id="${rootArtifactId}-infra-security" dir="infra/security" name="${rootArtifactId}-infra-security">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- infra-persistence -->
-        <module id="${rootArtifactId}-infra-persistence" dir="infra/persistence" name="${rootArtifactId}-infra-persistence">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" encoding="UTF-8">
-                    <directory>src/main/resources</directory>
-                    <includes>
-                        <include>**/*</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- infra-rest -->
-        <module id="${rootArtifactId}-infra-rest" dir="infra/rest" name="${rootArtifactId}-infra-rest">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- infra-facade -->
-        <module id="${rootArtifactId}-infra-facade" dir="infra/facade" name="${rootArtifactId}-infra-facade">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- infra-grpc -->
-        <module id="${rootArtifactId}-infra-grpc" dir="infra/grpc" name="${rootArtifactId}-infra-grpc">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" encoding="UTF-8">
-                    <directory>src/main/proto</directory>
-                    <includes>
-                        <include>**/*.proto</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-        <!-- start -->
-        <module id="${rootArtifactId}-start" dir="start" name="${rootArtifactId}-start">
-            <fileSets>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/main/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <fileSet filtered="true" packaged="true" encoding="UTF-8">
-                    <directory>src/test/java</directory>
-                    <includes>
-                        <include>**/*.java</include>
-                    </includes>
-                </fileSet>
-                <!-- Runtime profiles come from the root conf/ file set; test-only profiles stay out of the jar. -->
-                <fileSet filtered="true" encoding="UTF-8">
-                    <directory>src/test/resources</directory>
-                    <includes>
-                        <include>**/*</include>
-                    </includes>
-                </fileSet>
-            </fileSets>
-        </module>
-    </modules>
 </archetype-descriptor>

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Conservative working-tree selection; this is not Java semantic analysis.
+"""Conservative working-tree selection for Atom 3.0 single-module vertical slices.
 
-Only isolated, ordinary domain/application test edits select a smaller reactor.
-Production changes keep full integration checks because paths cannot prove their
-security, persistence, transaction or event impact. Keyword checks only widen.
+Only isolated, non-sensitive unit-test edits inside one feature's domain or app
+test package select `fast` (non-Docker unit + ArchUnit tests). Production code,
+adapters, platform tests, migrations, POMs, cross-feature edits, and sensitive
+keywords always select `full` (including Docker Testcontainers).
 """
 
 import pathlib
@@ -14,13 +15,16 @@ import sys
 
 SENSITIVE = re.compile(
     r"security|auth|permission|privilege|tenant|caller|principal|password|token|"
-    r"transaction|after.?commit|cache|redis|event|repository|mapper|migration|"
-    r"persist|datasource|database|jdbc|sql|testcontainers|container|integration|"
-    r"architecture|boundary|spring|mockmvc|webtestclient|servicetemplate",
+    r"transaction|after.?commit|cache|redis|event|repository|jdbc|sql|migration|"
+    r"persist|datasource|database|testcontainers|container|integration|"
+    r"architecture|boundary|spring|mockmvc|webtestclient|commandtemplate|querytemplate",
     re.IGNORECASE,
 )
 DOCUMENT_NAMES = {"AGENTS.md", "CLAUDE.md", "README.md", "README.en.md", "CHANGELOG.md", "llms.txt"}
 TEMPLATE = "src/main/resources/archetype-resources/"
+FEATURE_UNIT_TEST = re.compile(
+    r"src/test/java/(.+)/features/([a-z0-9_]+)/(domain|app)/([A-Za-z0-9_/]+)\.java"
+)
 
 
 def git(*args):
@@ -42,9 +46,6 @@ def changes():
     git("rev-parse", "--verify", "HEAD")
     if git("ls-files", "--unmerged", "-z"):
         return None, "unmerged-files"
-    # Separate index/worktree comparisons also catch staged edits subsequently
-    # reversed in the worktree. No rename detection means both old and new paths
-    # participate, including moves out of a sensitive module.
     commands = [
         ("diff", "--name-only", "--no-renames", "-z", "--"),
         ("diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD", "--"),
@@ -57,7 +58,7 @@ def changes():
 
 
 def contents(path):
-    """Inspect all three states; removal/rename must not hide sensitive content."""
+    """Inspect working tree, index, and HEAD; deletion/rename must not hide sensitive content."""
     versions = []
     file = pathlib.Path(path)
     if file.is_symlink():
@@ -70,7 +71,7 @@ def contents(path):
         try:
             value = git("show", revision)
         except subprocess.CalledProcessError:
-            continue  # New or deleted paths may not exist in one of these states.
+            continue
         if len(value) > 1024 * 1024:
             raise ValueError("unsupported-file")
         versions.append(value.decode("utf-8", "strict"))
@@ -84,8 +85,6 @@ def select(context):
             return "full", "-", reason
         if not paths:
             return "full", "-", "no-working-tree-changes"
-        # Files with unusual names, symlinks, or unknown types are never routed
-        # through a narrower check, even when placed beside ordinary prose/tests.
         if any(any(ord(char) < 32 for char in path) or pathlib.Path(path).is_symlink() for path in paths):
             return "full", "-", "unsupported-path"
         if context == "archetype":
@@ -97,17 +96,19 @@ def select(context):
         if all(generated_docs(path) for path in paths):
             return "docs", "-", "application-prose-only"
         tests = [path for path in paths if not generated_docs(path)]
-        modules = set()
+        slices = set()
         for path in tests:
-            match = re.fullmatch(r"(domain|application)/src/test/java/(.+)\.java", path)
+            match = FEATURE_UNIT_TEST.fullmatch(path)
             if not match:
                 return "full", "-", "production-contract-or-unknown-change"
-            modules.add(match.group(1))
+            feature_name = match.group(2)
+            layer_name = match.group(3)
+            slices.add(f"features.{feature_name}.{layer_name}")
             if SENSITIVE.search(path) or SENSITIVE.search(contents(path)):
                 return "full", "-", "sensitive-test-change"
-        if len(modules) != 1:
-            return "full", "-", "cross-module-change"
-        return "module-tests", modules.pop(), "single-module-tests-only"
+        if len(slices) != 1:
+            return "full", "-", "cross-slice-change"
+        return "fast", slices.pop(), "single-slice-unit-tests-only"
     except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
         return "full", "-", "git-or-file-state-unavailable"
 

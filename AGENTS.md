@@ -20,9 +20,9 @@ Atom Archetype is a Maven archetype for Java/Spring Boot applications with DDD b
 
 ## Template editing
 
-- Preserve `${groupId}`, `${artifactId}`, `${package}`, `${rootArtifactId}`, and `${version}` where Velocity filtering is enabled. To emit a literal Spring placeholder from filtered config, use `#set( $dollar = '$' )` and `${dollar}{ENV_VAR}`.
-- Check `src/main/resources/META-INF/maven/archetype-metadata.xml` for inclusion, packaging, and filtering. Update it for modules or paths/types not already covered by a file set. `AGENTS.md`, `.agents/skills/`, `docs/`, scripts, and wrapper configuration are unfiltered; do not add Velocity escapes there.
-- Update template `clean.sh` when removable example files or their configuration, tests, or references change. Generic framework files and documentation are retained. Validate cleanup on a disposable generated project.
+- Preserve `${groupId}`, `${artifactId}`, `${package}`, and `${version}` where Velocity filtering is enabled. To emit a literal Spring placeholder from filtered config, use `#set( $dollar = '$' )` and `${dollar}{ENV_VAR}`.
+- Check `src/main/resources/META-INF/maven/archetype-metadata.xml` for single-module inclusion, packaging, and filtering. Update it for paths/types not already covered by a file set. `AGENTS.md`, `.agents/skills/`, `docs/`, scripts, and wrapper configuration are unfiltered; do not add Velocity escapes there.
+- Update template `clean.sh` when removable `features/user` sample files or their configuration, tests, or references change. `platform.*` foundation files and documentation are retained. Validate cleanup on a disposable generated project.
 - Keep affected docs and tests aligned with behavior, configuration, and public contracts. Add meaningful regression tests for behavior changes; prose-only edits do not need new Java tests.
 
 ## Application invariants
@@ -40,7 +40,7 @@ Use the repository Maven wrapper and the JDK required by the POM. Select checks 
 | Repository docs or instruction/skill prose | Check facts, paths, links, and `git diff --check`; no Java/Docker suite needed. |
 | Generated docs or instruction prose | Also generate and inspect the affected output for inclusion, links, and unresolved Velocity markers. Unfiltered files should match the source bytes. |
 | Java templates, POMs, runtime config, metadata, or generation logic | Generate and compile using the commands below. `make demo` already runs clean/install and the official archetype integration test, whose generated project runs Maven `test`. |
-| Database, authentication, transaction, mapper, cache, or event behavior | Also run `CI=true sh ./mvnw test` in the generated project with Docker available. |
+| Database, authentication, transaction, JDBC, cache, or event behavior | Also run `CI=true sh ./mvnw test` in the generated project with Docker available. |
 | Sample removal or `clean.sh` behavior | Run `make clean-sample` twice in a disposable generated project, then its tests; use the cleanup assertions in `.github/workflows/ci.yml`. |
 
 From the archetype repository root:

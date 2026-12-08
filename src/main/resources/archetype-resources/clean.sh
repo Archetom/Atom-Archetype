@@ -2,101 +2,40 @@
 
 set -euo pipefail
 
-# Remove sample code from the generated project
-echo "Cleaning project sample code..."
+echo "Cleaning bundled features.user sample slice..."
 
-# Ensure the script is run from a generated project root.
-if [ ! -f "pom.xml" ]; then
+if [ ! -f "pom.xml" ] || [ ! -d "src/main/java" ]; then
     echo "Error: run this script from the generated project root."
     exit 1
 fi
 
-# Resolve the generated Java package path from the bootstrap class.
-PACKAGE_PATH=$(find . -name "Bootstrap.java" | head -1 | sed 's|/Bootstrap.java||' | sed 's|./start/src/main/java/||')
+PACKAGE_PATH=$(find src/main/java -name "Bootstrap.java" | head -1 | sed 's|/Bootstrap.java||' | sed 's|^src/main/java/||')
 
 if [ -z "$PACKAGE_PATH" ]; then
-    echo "Error: unable to detect the generated Java package path."
+    echo "Error: unable to detect the generated Java package path from Bootstrap.java."
     exit 1
 fi
 
 echo "Detected package path: $PACKAGE_PATH"
 
-# =============================================================================
-# API layer sample code
-# =============================================================================
-echo " clean API layer sample code..."
-rm -f api/src/main/java/${PACKAGE_PATH}/api/dto/request/UserQueryRequest.java
-rm -f api/src/main/java/${PACKAGE_PATH}/api/dto/request/UserCreateRequest.java
-rm -f api/src/main/java/${PACKAGE_PATH}/api/dto/response/UserPageResponse.java
-rm -f api/src/main/java/${PACKAGE_PATH}/api/dto/response/UserResponse.java
-rm -f api/src/main/java/${PACKAGE_PATH}/api/facade/UserFacade.java
+# Remove the vertical User feature slice and its tests in one step.
+rm -rf "src/main/java/${PACKAGE_PATH}/features/user"
+rm -rf "src/test/java/${PACKAGE_PATH}/features/user"
+rm -f src/main/resources/db/migration/V1__create_user_table.sql
+rm -f docs/api-reference.md
 
-# =============================================================================
-# Domain layer sample code
-# =============================================================================
-echo " clean Domain layer sample code..."
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/entity/User.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/model/UserStatus.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/repository/UserRepository.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/service/UserDomainService.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/service/impl/UserDomainServiceImpl.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/event/UserCreatedEvent.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/event/UserStatusChangedEvent.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/exception/UserAlreadyExistsException.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/exception/UserDomainException.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/exception/UserNotFoundException.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/factory/UserFactory.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/policy/PasswordPolicy.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/valueobject/Email.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/valueobject/PhoneNumber.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/valueobject/PasswordHash.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/valueobject/UserId.java
-rm -f domain/src/main/java/${PACKAGE_PATH}/domain/valueobject/Username.java
+# Retain explicit directory anchors for new vertical features and migrations.
+mkdir -p "src/main/java/${PACKAGE_PATH}/features"
+mkdir -p "src/main/resources/db/migration"
+if [ -z "$(ls -A "src/main/java/${PACKAGE_PATH}/features")" ]; then
+    touch "src/main/java/${PACKAGE_PATH}/features/.gitkeep"
+fi
+if [ -z "$(ls -A "src/main/resources/db/migration")" ]; then
+    touch "src/main/resources/db/migration/.gitkeep"
+fi
 
-# =============================================================================
-# Application layer sample code
-# =============================================================================
-echo " clean Application layer sample code..."
-rm -f application/src/main/java/${PACKAGE_PATH}/application/service/UserService.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/service/impl/UserServiceImpl.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/service/impl/UserCacheService.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/vo/UserVO.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/assembler/UserAssembler.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/config/DomainConfiguration.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/event/listener/UserEventListener.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/port/out/UserNotificationPort.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/operation/UseCaseOperation.java
-rm -f application/src/main/java/${PACKAGE_PATH}/application/security/UserAuthorities.java
-
-# =============================================================================
-# Infrastructure layer sample code
-# =============================================================================
-echo " clean Infrastructure layer sample code..."
-
-# Persistence
-rm -f infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/converter/UserPOConverter.java
-rm -f infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/mysql/po/UserPO.java
-rm -f infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/mysql/mapper/UserMapper.java
-rm -f infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/repository/UserRepositoryImpl.java
-rm -f infra/persistence/src/main/resources/mapper/UserMapper.xml
-
-# Rest
-rm -f infra/rest/src/main/java/${PACKAGE_PATH}/infra/rest/controller/UserController.java
-rm -f infra/rest/src/main/java/${PACKAGE_PATH}/infra/rest/security/UserRouteAuthorization.java
-
-# Facade
-rm -f infra/facade/src/main/java/${PACKAGE_PATH}/infra/facade/UserFacadeImpl.java
-
-# External
-rm -f infra/external/src/main/java/${PACKAGE_PATH}/infra/external/LoggingUserNotificationAdapter.java
-
-# gRPC
-rm -f infra/grpc/src/main/proto/user/v1/user_service.proto
-rm -f infra/grpc/src/main/java/${PACKAGE_PATH}/infra/grpc/user/UserGrpcService.java
-rm -f infra/grpc/src/main/java/${PACKAGE_PATH}/infra/grpc/user/UserGrpcMapper.java
-
-# Development identities remain available, but no sample-specific authorities are granted.
-for CONFIG_FILE in conf/application-dev.yml start/src/test/resources/application-test.yml; do
+# Keep development/test identities available, without sample-specific user authorities.
+for CONFIG_FILE in conf/application-dev.yml src/test/resources/application-test.yml; do
     if [ -f "$CONFIG_FILE" ]; then
         CONFIG_FILE_TMP="${CONFIG_FILE}.tmp"
         awk '{
@@ -111,14 +50,7 @@ for CONFIG_FILE in conf/application-dev.yml start/src/test/resources/application
     fi
 done
 
-# =============================================================================
-# database and configuration file (retain base configuration, delete sample data)
-# =============================================================================
-echo " clean database and sample configuration..."
-rm -f infra/persistence/src/main/resources/db/migration/V1__create_user_table.sql
-rm -f docs/api-reference.md
-
-# Remove links and executable quick-start promises that only apply to the deleted User sample.
+# Remove links and quick-start curl blocks that apply only to the deleted User sample.
 for README_FILE in README.md README.en.md; do
     if [ -f "$README_FILE" ]; then
         README_FILE_TMP="${README_FILE}.tmp"
@@ -150,6 +82,7 @@ if [ -f llms.txt ]; then
         /^- `User/ { next }
         /`V1__create_user_table\.sql`/ { next }
         /`UserStatus\.DELETED`/ { next }
+        /\/api\/v1\/users/ { next }
         { print }
     ' llms.txt > "$LLMS_FILE_TMP"
     if cmp -s llms.txt "$LLMS_FILE_TMP"; then
@@ -159,153 +92,7 @@ if [ -f llms.txt ]; then
     fi
 fi
 
-# =============================================================================
-# test code
-# =============================================================================
-echo " clean test code..."
-rm -f domain/src/test/java/${PACKAGE_PATH}/domain/entity/UserTest.java
-rm -f domain/src/test/java/${PACKAGE_PATH}/domain/policy/PasswordPolicyTest.java
-rm -f domain/src/test/java/${PACKAGE_PATH}/domain/factory/UserFactoryTest.java
-rm -f domain/src/test/java/${PACKAGE_PATH}/domain/package-info.java
-rm -f application/src/test/java/${PACKAGE_PATH}/application/assembler/UserAssemblerTest.java
-rm -f application/src/test/java/${PACKAGE_PATH}/application/service/impl/UserCacheServiceTest.java
-rm -f application/src/test/java/${PACKAGE_PATH}/application/service/impl/UserServiceImplTest.java
-rm -f infra/persistence/src/test/java/${PACKAGE_PATH}/infra/persistence/converter/UserPOConverterTest.java
-rm -f infra/persistence/src/test/java/${PACKAGE_PATH}/infra/persistence/repository/UserRepositoryImplTest.java
-rm -f start/src/test/java/${PACKAGE_PATH}/UserControllerIntegrationTest.java
-rm -f start/src/test/java/${PACKAGE_PATH}/PersistenceIntegrationTest.java
-rm -f start/src/test/java/${PACKAGE_PATH}/GrpcIntegrationTest.java
-rm -f infra/grpc/src/test/java/${PACKAGE_PATH}/infra/grpc/user/UserGrpcServiceTest.java
-
-# =============================================================================
-# clean directory (but retain important of directory structure)
-# =============================================================================
-echo " clean directory..."
-
-# define need retain of important directory
-KEEP_DIRS=(
-    "api/src/main/java/${PACKAGE_PATH}/api/dto/request"
-    "api/src/main/java/${PACKAGE_PATH}/api/dto/response"
-    "api/src/main/java/${PACKAGE_PATH}/api/facade"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/entity"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/repository"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/service"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/service/impl"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/valueobject"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/event"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/factory"
-    "domain/src/main/java/${PACKAGE_PATH}/domain/policy"
-    "application/src/main/java/${PACKAGE_PATH}/application/service"
-    "application/src/main/java/${PACKAGE_PATH}/application/service/impl"
-    "application/src/main/java/${PACKAGE_PATH}/application/vo"
-    "application/src/main/java/${PACKAGE_PATH}/application/assembler"
-    "infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/mysql/po"
-    "infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/mysql/mapper"
-    "infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/repository"
-    "infra/persistence/src/main/resources/mapper"
-    "infra/rest/src/main/java/${PACKAGE_PATH}/infra/rest/controller"
-    "infra/facade/src/main/java/${PACKAGE_PATH}/infra/facade"
-    "infra/external/src/main/java/${PACKAGE_PATH}/infra/external"
-    "infra/grpc/src/main/proto"
-)
-
-# new create important directory
-for dir in "${KEEP_DIRS[@]}"; do
-    mkdir -p "$dir"
-done
-
-# in important directory in create.gitkeep file
-for dir in "${KEEP_DIRS[@]}"; do
-    if [ -d "$dir" ] && [ -z "$(ls -A "$dir")" ]; then
-        touch "$dir/.gitkeep"
-    fi
-done
-
-# clean directory
-find . -type d -empty -not -path "./.git/*" -delete 2>/dev/null || true
-
-# =============================================================================
-# create base sample file (optional)
-# =============================================================================
-echo " create base sample file..."
-
-# create base of package-info.java file
-cat > "api/src/main/java/${PACKAGE_PATH}/api/dto/request/package-info.java" << EOF
-/**
- * request DTO package
- */
-package ${PACKAGE_PATH//\//.}.api.dto.request;
-EOF
-
-cat > "api/src/main/java/${PACKAGE_PATH}/api/dto/response/package-info.java" << EOF
-/**
- * response DTO package
- */
-package ${PACKAGE_PATH//\//.}.api.dto.response;
-EOF
-
-cat > "domain/src/main/java/${PACKAGE_PATH}/domain/entity/package-info.java" << EOF
-/**
- * domain entity package
- */
-package ${PACKAGE_PATH//\//.}.domain.entity;
-EOF
-
-cat > "domain/src/main/java/${PACKAGE_PATH}/domain/repository/package-info.java" << EOF
-/**
- * domain repository ports
- */
-package ${PACKAGE_PATH//\//.}.domain.repository;
-EOF
-
-cat > "application/src/main/java/${PACKAGE_PATH}/application/service/package-info.java" << EOF
-/**
- * application service package
- */
-package ${PACKAGE_PATH//\//.}.application.service;
-EOF
-
-cat > "application/src/main/java/${PACKAGE_PATH}/application/assembler/package-info.java" << EOF
-/**
- * boundary assemblers
- */
-package ${PACKAGE_PATH//\//.}.application.assembler;
-EOF
-
-cat > "application/src/main/java/${PACKAGE_PATH}/application/event/listener/package-info.java" << EOF
-/**
- * application event listeners
- */
-package ${PACKAGE_PATH//\//.}.application.event.listener;
-EOF
-
-cat > "infra/persistence/src/main/java/${PACKAGE_PATH}/infra/persistence/repository/package-info.java" << EOF
-/**
- * persistence repository adapters
- */
-package ${PACKAGE_PATH//\//.}.infra.persistence.repository;
-EOF
-
-cat > "infra/rest/src/main/java/${PACKAGE_PATH}/infra/rest/controller/package-info.java" << EOF
-/**
- * REST controller package
- */
-package ${PACKAGE_PATH//\//.}.infra.rest.controller;
-EOF
+find src -type d -empty -delete 2>/dev/null || true
 
 echo ""
-echo "Project sample code cleanup complete!"
-echo ""
-echo "Removed:"
-echo "1. Executable User-management sample code and authorization rules"
-echo "2. User-management tests"
-echo "3. The sample user-table migration"
-echo ""
-echo "Retained:"
-echo "1. Architecture building blocks and application ports"
-echo "2. Environment configuration templates"
-echo "3. MyBatis, Redis, security, and observability configuration"
-echo "4. Module structure and package documentation"
-echo "5. The written guides, which may still use User as an architecture example"
-echo ""
-echo "The executable scaffold is clean and ready for new development."
+echo "Sample cleanup complete. Retained platform.*, ArchitectureBoundaryTest, and Agent workflows."

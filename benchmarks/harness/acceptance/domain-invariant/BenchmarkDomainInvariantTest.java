@@ -1,13 +1,20 @@
 package com.example.benchmark;
 
-import com.example.benchmark.domain.entity.User;
-import com.example.benchmark.domain.event.UserStatusChangedEvent;
-import com.example.benchmark.domain.exception.UserDomainException;
-import com.example.benchmark.domain.model.UserStatus;
-import com.example.benchmark.domain.valueobject.*;
+import com.example.benchmark.features.user.domain.Email;
+import com.example.benchmark.features.user.domain.PasswordHash;
+import com.example.benchmark.features.user.domain.User;
+import com.example.benchmark.features.user.domain.UserDomainException;
+import com.example.benchmark.features.user.domain.UserEvent;
+import com.example.benchmark.features.user.domain.UserId;
+import com.example.benchmark.features.user.domain.UserStatus;
+import com.example.benchmark.features.user.domain.Username;
+import com.example.benchmark.platform.domain.TenantId;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BenchmarkDomainInvariantTest {
     @Test
@@ -31,12 +38,14 @@ class BenchmarkDomainInvariantTest {
         user.changeStatus(UserStatus.ACTIVE, "activate");
         assertEquals(UserStatus.ACTIVE, user.getStatus());
         assertEquals(2, user.getDomainEvents().size());
-        UserStatusChangedEvent reviewed = (UserStatusChangedEvent) user.getDomainEvents().getFirst();
-        UserStatusChangedEvent activated = (UserStatusChangedEvent) user.getDomainEvents().getLast();
-        assertEquals(UserStatus.LOCKED, reviewed.getOldStatus());
-        assertEquals(UserStatus.INACTIVE, reviewed.getNewStatus());
-        assertEquals(UserStatus.INACTIVE, activated.getOldStatus());
-        assertEquals(UserStatus.ACTIVE, activated.getNewStatus());
+        UserEvent.UserStatusChangedEvent reviewed =
+                (UserEvent.UserStatusChangedEvent) user.getDomainEvents().getFirst();
+        UserEvent.UserStatusChangedEvent activated =
+                (UserEvent.UserStatusChangedEvent) user.getDomainEvents().getLast();
+        assertEquals(UserStatus.LOCKED, reviewed.previousStatus());
+        assertEquals(UserStatus.INACTIVE, reviewed.currentStatus());
+        assertEquals(UserStatus.INACTIVE, activated.previousStatus());
+        assertEquals(UserStatus.ACTIVE, activated.currentStatus());
     }
 
     @Test
@@ -75,7 +84,7 @@ class BenchmarkDomainInvariantTest {
     }
 
     private User persisted() {
-        User user = User.createWithPasswordHash(new TenantId(11L), new Username("owner"),
+        User user = User.create(new TenantId(11L), new Username("owner"),
                 new Email("owner@example.com"), PasswordHash.fromTrustedHash("trusted-benchmark-hash"), "Owner");
         user.onPersisted(new UserId(1L), 0L, user.getCreatedTime(), user.getUpdatedTime());
         user.clearDomainEvents();

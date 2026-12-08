@@ -191,7 +191,7 @@ esac
 
 if [ -f src/main/resources/META-INF/maven/archetype-metadata.xml ] && [ -f pom.xml ]; then
     context=archetype
-elif [ -f pom.xml ] && [ -f mvnw ] && [ -d start ] && [ -d domain ]; then
+elif [ -f pom.xml ] && [ -f mvnw ] && [ -d src/main/java ]; then
     context=application
 else
     record project-root failed 0 2 not-requested
@@ -213,10 +213,15 @@ if [ "$scope" = affected ]; then
         if selection=$(python3 "$selector" "$context"); then
             read -r selected_scope selected_module selection_reason <<< "$selection"
             [ "$selected_module" != - ] || selected_module=
-            case "$selected_scope:$selected_module" in
-                docs:|generate:|fast:|full:|module-tests:domain|module-tests:application) ;;
+            case "$selected_scope" in
+                docs|generate|fast|full) ;;
                 *) selected_scope=full; selected_module=; selection_reason=invalid-selector-result ;;
             esac
+            if [ "$selected_scope" != fast ] && [ -n "$selected_module" ]; then
+                selected_scope=full
+                selected_module=
+                selection_reason=invalid-selector-result
+            fi
         fi
     fi
     printf '[agent-check] affected selected %s (%s)\n' "$selected_scope" "$selection_reason" >&2
@@ -290,8 +295,6 @@ if [ "$context" = archetype ]; then
             run_tests cleaned-scaffold-tests "$project" clean_sample "$project" false
         fi
     fi
-elif [ "$selected_scope" = module-tests ]; then
-    run_tests affected-module-tests . application_test . false -pl "$selected_module" -am
 else
     run_tests unit-and-architecture-tests . application_test . false
     if [ "$selected_scope" = full ]; then
@@ -301,7 +304,6 @@ else
 fi
 
 if [ "$selected_scope" != full ]; then
-    # Kept for consumers of the original report schema; this means explicitly skipped.
     record docker-integration-tests not-requested 0 null not-requested
     printf 'Docker integration tests were not requested by this scope.\n' >&2
 fi

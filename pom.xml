@@ -4,11 +4,11 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.archetom</groupId>
     <artifactId>atom-archetype</artifactId>
-    <version>2.3.1-SNAPSHOT</version>
+    <version>3.0.0-SNAPSHOT</version>
     <packaging>maven-archetype</packaging>
 
     <name>Atom :: Archetype</name>
-    <description>A Maven archetype for generating Java 27 and Spring Boot 4.2 multi-module applications with Domain-Driven Design patterns.</description>
+    <description>An Agent-Native Maven archetype for generating Java 27 and Spring Boot 4.2 single-module applications with vertical-slice Domain-Driven Design boundaries.</description>
     <url>https://github.com/Archetom/atom-archetype</url>
 
     <licenses>
@@ -36,14 +36,14 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <project.build.outputTimestamp>2026-10-29T08:12:12Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-08T09:10:00Z</project.build.outputTimestamp>
         <java.version>27</java.version>
         <maven.minimum.version>3.10.0</maven.minimum.version>
 
         <!-- Maven Plugin -->
         <maven.archetype.packaging.version>3.4.1</maven.archetype.packaging.version>
-        <groovy.version>6.0.0</groovy.version>
-        <maven.script.interpreter.version>1.9</maven.script.interpreter.version>
+        <groovy.version>6.0.1</groovy.version>
+        <maven.script.interpreter.version>1.10</maven.script.interpreter.version>
         <maven.clean.plugin.version>3.5.0</maven.clean.plugin.version>
         <maven.resources.plugin.version>3.5.0</maven.resources.plugin.version>
         <maven.install.plugin.version>3.2.0</maven.install.plugin.version>
@@ -53,7 +53,7 @@
         <maven.jar.plugin.version>3.5.1</maven.jar.plugin.version>
         <maven.gpg.plugin.version>3.2.8</maven.gpg.plugin.version>
         <maven.central.plugin.version>0.12.0</maven.central.plugin.version>
-        <versions.maven.plugin.version>2.25.2</versions.maven.plugin.version>
+        <versions.maven.plugin.version>2.26.0</versions.maven.plugin.version>
         <central.autoPublish>false</central.autoPublish>
         <central.waitUntil>validated</central.waitUntil>
     </properties>

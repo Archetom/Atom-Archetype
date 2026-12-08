@@ -1,16 +1,19 @@
 ---
 name: add-migration
-description: Evolve the generated application's Flyway schema and corresponding persistence mappings with tenant, optimistic-lock, and data-compatibility checks.
+description: Add a Flyway SQL migration under src/main/resources/db/migration and align TenantJdbcSupport queries, aggregate Snapshot reconstruction, and MySQL upgrade tests.
 ---
 
 # Add a migration
 
 Use [application invariants](../../../AGENTS.md#domain-persistence-and-transactions), the [migration workflow](../../../docs/usage-guide.md#add-a-database-migration), and [persistence testing](../../../docs/test-guide.md#persistence).
 
-1. Inspect existing migrations under `infra/persistence/src/main/resources/db/migration`, their versions, and the affected stored data. Add the next unused `V...__description.sql`; never rewrite an applied migration. Flyway remains the only schema source.
-2. State the old/new schema and data assumptions. Assess existing-row backfill, nullable-to-required changes, indexes, tenant-qualified uniqueness, and whether old/new application versions must coexist. Use an additive migration followed by a later removal when compatibility needs it; do not infer deployment or permission to delete data.
-3. Update PO, mapper SQL/result mappings, converter, and aggregate reconstruction consistently. A persisted field belongs in the aggregate only when it is domain state. Keep explicit tenant predicates, fail-closed missing scope, stored version restoration, and optimistic compare-and-increment behavior.
-4. Extend converter round-trip tests for all affected fields and reconstruction without events. Add MySQL Testcontainers assertions for migration from an empty database; for a data transformation, also exercise representative pre-migration rows and verify the upgraded values. Test cross-tenant and stale-version failures when those paths change.
-5. Run focused persistence tests first, then `make agent-check SCOPE=full` from a generated project. In the archetype repository, run its root entry point so generation and cleanup are also checked. Docker unavailability leaves this acceptance criterion unverified.
+1. Inspect existing migrations in `src/main/resources/db/migration/`. Add the next `V<N>__<description>.sql`; never edit an applied migration, and never add `schema.sql` or test-only DDL initializers.
+2. Evaluate existing-row defaults/backfills, nullability, indexes, and tenant-scoped unique constraints (`UNIQUE (tenant_id, ...)`). Do not drop columns or delete data without explicit authorization.
+3. Align every persistence touchpoint in one change:
+   - SQL `INSERT`, `UPDATE` (preserving `WHERE id = :id AND tenant_id = :tenantId AND version = :expectedVersion` via `TenantJdbcSupport.updateWithOptimisticLock`), and `SELECT` column lists in `features.<feature>.adapter.Jdbc*Repository`.
+   - Aggregate `*Snapshot` record, `reconstitute(...)`, and domain behavior (only when the column represents domain state).
+   - Lightweight read-projection `RowMapper` and `*View` record when exposed to queries.
+4. Add unit tests for snapshot reconstruction (preserving `version` without raising events) and MySQL Testcontainers integration tests verifying fresh migration, pre-existing row upgrade defaults, full round-trip persistence, tenant isolation, and optimistic locking.
+5. Run `make agent-check SCOPE=full` from the generated project root (or archetype root when editing templates). Report blocked coverage explicitly if Docker is unavailable.
 
-Acceptance: a fresh schema and affected upgrade path work; mappings agree with stored data; existing tenant and concurrency guarantees hold; required MySQL tests have passed. Record deployment compatibility assumptions and any unverified migration path.
+Acceptance: empty-DB and existing-row upgrades succeed; SQL mappings, snapshots, and views stay consistent; tenant isolation and optimistic locking hold under MySQL Testcontainers.

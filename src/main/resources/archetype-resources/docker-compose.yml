@@ -1,7 +1,7 @@
 services:
   mysql:
-    image: mysql:26.10.0
-    container_name: ${rootArtifactId}-mysql
+    image: mysql:26.10.0.1
+    container_name: ${artifactId}-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: root123
@@ -13,11 +13,11 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
-      - ${rootArtifactId}-network
+      - ${artifactId}-network
 
   redis:
-    image: redis:8.10.3-alpine
-    container_name: ${rootArtifactId}-redis
+    image: redis:8.12.1-alpine
+    container_name: ${artifactId}-redis
     restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
@@ -25,12 +25,12 @@ services:
       - redis_data:/data
     command: redis-server --appendonly yes
     networks:
-      - ${rootArtifactId}-network
+      - ${artifactId}-network
 
 volumes:
   mysql_data:
   redis_data:
 
 networks:
-  ${rootArtifactId}-network:
+  ${artifactId}-network:
     driver: bridge
