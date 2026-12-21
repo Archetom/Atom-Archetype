@@ -4,7 +4,7 @@
 
 Canonical repository: https://github.com/Archetom/atom-archetype
 Maven coordinates: io.github.archetom:atom-archetype
-Development baseline: 3.0.0-SNAPSHOT (`main`, Agent-Native single-module vertical-slice DDD, Spring Boot 4.2.0, Java 27)
+Development baseline: 3.0.0-SNAPSHOT (`main`, Agent-Native single-module vertical-slice DDD, Spring Boot 4.2.1, Java 27)
 Previous 2.x stable release: 2.3.0 (Maven Central, 11-module DDD baseline, Java 27, Spring Boot 4.1.2)
 License: MIT
 

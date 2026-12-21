@@ -14,7 +14,7 @@
 
 ## 版本说明
 
-- **`3.0.0-SNAPSHOT`（当前 `main` 分支）**：Agent-Native 单模块垂直切片架构（Java 27、Spring Boot 4.2.0、Spring `JdbcClient`、零 Lombok/MapStruct/外部 `atom-common` 依赖）。
+- **`3.0.0-SNAPSHOT`（当前 `main` 分支）**：Agent-Native 单模块垂直切片架构（Java 27、Spring Boot 4.2.1、Spring `JdbcClient`、零 Lombok/MapStruct/外部 `atom-common` 依赖）。
 - **`2.3.0`（Maven Central 稳定版）**：上一代 11 模块 + MyBatis-Plus + gRPC 架构（Java 27、Spring Boot 4.1.2）。版本差异与迁移说明见 [升级指南](docs/upgrade-guide.md)。
 
 ## 3.0 核心设计理念

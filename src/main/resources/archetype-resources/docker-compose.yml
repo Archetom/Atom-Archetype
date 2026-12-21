@@ -16,7 +16,7 @@ services:
       - ${artifactId}-network
 
   redis:
-    image: redis:8.12.1-alpine
+    image: redis:8.12.2-alpine
     container_name: ${artifactId}-redis
     restart: unless-stopped
     ports:

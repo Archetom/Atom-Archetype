@@ -14,7 +14,7 @@ Built specifically for AI Coding Agents rather than defensive hand-coding ceremo
 
 ## Versions
 
-- **`3.0.0-SNAPSHOT` (`main` branch)**: Agent-Native single-module vertical-slice DDD baseline (Java 27, Spring Boot 4.2.0, Spring `JdbcClient`, zero Lombok/MapStruct/`atom-common`).
+- **`3.0.0-SNAPSHOT` (`main` branch)**: Agent-Native single-module vertical-slice DDD baseline (Java 27, Spring Boot 4.2.1, Spring `JdbcClient`, zero Lombok/MapStruct/`atom-common`).
 - **`2.3.0` (Maven Central stable)**: Previous 11-module + MyBatis-Plus + gRPC baseline (Java 27, Spring Boot 4.1.2). See the [upgrade guide](docs/upgrade-guide.md).
 
 ## Why Agent-Native 3.0?
